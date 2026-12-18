@@ -1,0 +1,2 @@
+# macOS: read Wi-Fi RSSI via CoreWLAN (Linux uses the `iw` command instead)
+pyobjc-framework-CoreWLAN; sys_platform == "darwin"
