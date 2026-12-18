@@ -17,12 +17,26 @@ if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
     exit 0
 fi
 
-nohup "$PYTHON" -u main.py >>"$LOG_FILE" 2>&1 &
-echo $! >"$PID_FILE"
+touch "$LOG_FILE"
+log_offset=$(wc -c <"$LOG_FILE")
+# Start an independent session so closing the launching terminal does not
+# terminate the monitor or leave it holding the terminal's standard streams.
+"$PYTHON" - "$LOG_FILE" "$@" >"$PID_FILE" <<'PY'
+import subprocess
+import sys
+
+with open(sys.argv[1], "ab") as log:
+    process = subprocess.Popen(
+        [sys.executable, "-u", "main.py", *sys.argv[2:]],
+        stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True,
+    )
+print(process.pid)
+PY
 
 sleep 1
 if kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
     echo "WISP started (PID $(cat "$PID_FILE")). Logs: $LOG_FILE"
+    tail -c "+$((log_offset + 1))" "$LOG_FILE" | grep -F 'Dashboard at ' || true
 else
     echo "WISP failed to start. Last log lines:" >&2
     tail -n 20 "$LOG_FILE" >&2

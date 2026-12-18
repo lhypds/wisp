@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090d12">
+  <title>Wisp · Wi-Fi motion monitor</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="37" height="35" viewBox="0 0 37 35" aria-hidden="true">
+        <path d="M3 19v4m7-12v16m8-23v26m8-22v15m7-11v4" stroke-width="4.4"/>
+      </svg>
+      <h1>Wisp</h1><span>Wi-Fi motion monitor</span>
+    </div>
+    <div class="tools">
+      <span id="source" class="badge">Connecting</span>
+      <time id="clock"></time>
+      <button id="pause" aria-label="Pause display" title="Pause display">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path id="pause-icon" d="M8 5v14M16 5v14" stroke-width="3"/>
+        </svg>
+        <span>Pause</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="signal">
+      <div class="heading">
+        <h2>Signal history</h2>
+        <div class="switch" id="views" role="group" aria-label="Signal view">
+          <button id="surface" aria-pressed="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m12 2 9 5v10l-9 5-9-5V7zm0 20V12L3 7m9 5 9-5"/>
+            </svg>3D
+          </button>
+          <button id="trace" aria-pressed="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2 12h4l3-8 5 16 3-8h5"/>
+            </svg>Trace
+          </button>
+        </div>
+      </div>
+      <p id="explanation">Height shows how often each signal level occurred over 2 seconds.</p>
+      <div class="plot">
+        <canvas id="landscape" tabindex="0" aria-label="3D signal history over 30 seconds. Drag or use arrow keys to rotate."></canvas>
+        <div id="empty" hidden>Waiting for Wi-Fi</div>
+      </div>
+      <div class="plot-footer">
+        <div class="legend"><span>Quiet</span><span class="motion">Motion</span><span class="calibration" hidden>Calibrating</span></div>
+        <div id="rotation">
+          <span>Drag to rotate</span>
+          <button id="reset" title="Reset view" aria-label="Reset view">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 4v6h6M3.5 10a8.5 8.5 0 1 1 2 8"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="detector">
+      <div class="heading">
+        <h2>Detection</h2>
+        <button id="calibrate" title="Learn the noise level again. Keep the area still for 8 seconds." disabled>
+          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/>
+            <path d="M12 1v5m0 12v5M1 12h5m12 0h5"/>
+          </svg>Calibrate
+        </button>
+      </div>
+      <div class="status" role="status">
+        <div class="beacon">
+          <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+            <path d="M3 18h7l4-10 7 20 4-10h8" stroke-width="2.4"/>
+          </svg>
+        </div>
+        <div><strong id="state">Connecting</strong><p id="detail">Waiting for a reading</p></div>
+      </div>
+      <div class="metrics">
+        <div>
+          <h3>Signal strength</h3>
+          <div><strong id="signal">—</strong> dBm</div>
+          <canvas id="rssi-mini" aria-hidden="true"></canvas>
+        </div>
+        <div>
+          <h3>Variation</h3>
+          <div><strong id="variation">—</strong> dB</div>
+          <canvas id="variation-mini" aria-hidden="true"></canvas>
+        </div>
+      </div>
+      <div class="sensitivity">
+        <h3>Sensitivity</h3>
+        <div class="switch" role="group" aria-label="Detection sensitivity">
+          <button data-level="low">Low</button>
+          <button data-level="normal" aria-pressed="true">Normal</button>
+          <button data-level="high">High</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="activity">
+      <div class="heading">
+        <h2>Motion activity</h2>
+        <div class="legend"><span>Variation</span><span class="limit" id="limit">Threshold</span></div>
+      </div>
+      <div class="plot">
+        <canvas id="activity" aria-label="Variation and detection threshold over the last 60 seconds in dB. Amber bands mark detected motion."></canvas>
+      </div>
+    </section>
+
+    <section class="events">
+      <div class="heading"><h2>Recent motion</h2><span id="event-info">Duration</span></div>
+      <p id="no-events">No motion recorded this session.</p>
+      <ol id="events"></ol>
+    </section>
+  </main>
+  <footer>
+    <span>Motion is estimated from a single Wi-Fi link. The 3D view shows signal history only.</span>
+    <span>Local processing</span>
+  </footer>
+  <p id="error" role="alert" hidden></p>
+</body>
+</html>

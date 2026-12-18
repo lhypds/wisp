@@ -3,3 +3,6 @@
 .venv/
 wisp.pid
 wisp.log
+
+__pycache__/
+*.py[cod]
