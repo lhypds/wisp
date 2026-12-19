@@ -1,3 +1,10 @@
+/* Fira Code Bold (SIL Open Font License), Latin subset, for the wordmark only. */
+@font-face {
+  font-family: "Wisp Wordmark";
+  src: url("/fonts/fira-code-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
 :root {
   --ink: #111;
   --muted: #666;
@@ -7,21 +14,22 @@
   color-scheme: light;
   color: var(--ink);
   background: #fafafa radial-gradient(circle, #d2d2d2 1px, transparent 1px) 0 0 / 20px 20px;
-  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, "PingFang SC", Arial, sans-serif;
+  font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, "PingFang SC", Arial, sans-serif;
   font-variant-numeric: tabular-nums;
   -webkit-text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0 auto; max-width: 1520px; padding: 18px 30px 28px; }
+body { margin: 0 auto; max-width: 1520px; padding: 15px 30px 24px; }
 h1, h2, h3, p { margin: 0; }
-h2 { font-size: 15px; font-weight: 650; }
+h2 { font-size: 13px; font-weight: 600; }
 a { color: inherit; text-underline-offset: 3px; }
 svg { stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 button, input, select { font: inherit; color: inherit; border-radius: 0; min-width: 0; }
+/* Sizes follow liveboard: 22px controls in content, 18px controls in the header. */
 button, .btn, .top nav a {
-  font-size: 13px;
+  font-size: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -29,13 +37,18 @@ button, .btn, .top nav a {
   text-decoration: none;
   user-select: none;
   cursor: pointer;
-  gap: 6px;
-  padding: 4px 10px;
-  min-height: 30px;
-  line-height: 1.4;
+  gap: 4px;
+  padding: 0 6px;
+  min-height: 22px;
+  line-height: 1;
   background: white;
   border: 1px solid var(--ink);
 }
+button svg, .btn svg { width: 12px; height: 12px; }
+.top nav a, .top .tools > button, .top .tools > .btn, .lang .lang-trigger, .lang .lang-option {
+  height: 18px; min-height: 18px; padding: 2px 4px; font-size: 11px; gap: 3px;
+}
+.top svg { width: 10px; height: 10px; }
 button:disabled, select:disabled { cursor: default; color: #888; border-color: #ccc; background: var(--soft); }
 .primary, .switch [aria-pressed="true"], .top nav [aria-current="page"] { color: white; background: var(--ink); }
 @media (hover: hover) {
@@ -46,30 +59,26 @@ button:disabled, select:disabled { cursor: default; color: #888; border-color: #
 .switch, .top nav { display: inline-flex; align-items: stretch; }
 .switch > * + *, .top nav a + a { margin-left: -1px; }
 .top, .top .tools { display: flex; align-items: center; }
-.top { gap: 24px; margin-bottom: 18px; }
-.top .wordmark { font: 800 24px/1 var(--mono); letter-spacing: -1.4px; text-decoration: none; }
-.top nav a { padding-inline: 14px; }
-.top .tools { margin-left: auto; gap: 8px; }
-section { min-width: 0; padding: 16px; border: 1px solid var(--ink); background-color: white; }
+.top { gap: 10px; margin-bottom: 15px; }
+.top .wordmark { font: 700 20px/1 "Wisp Wordmark", var(--mono); letter-spacing: -1px; margin-right: 4px; text-decoration: none; }
+.top nav a { padding-inline: 6px; }
+.top .tools { margin-left: auto; gap: 6px; }
+section { min-width: 0; padding: 8px 10px; border: 1px solid var(--ink); background-color: white; }
 ::selection { color: white; background: #111; }
 @media (max-width: 1000px) {
-  body { padding: 16px; }
-  .top { gap: 16px; margin-bottom: 14px; }
+  body { padding: 15px; }
 }
 @media (max-width: 680px) {
   body { padding: 12px; }
-  section { padding: 13px; }
-  .top { flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
-  .top .tools { gap: 6px; }
-  .top .wordmark { font-size: 22px; }
+  .top { flex-wrap: wrap; row-gap: 10px; }
   .top nav { order: 3; width: 100%; }
-  .top nav a { flex: 1; min-height: 34px; padding-inline: 6px; }
-  button, .btn { min-height: 32px; }
+  .top nav a { flex: 1; }
+  button, .btn { min-height: 26px; }
 }
 
 /* Language menu, top right of every page (see i18n.js). */
 .lang { position: relative; display: inline-flex; }
-.lang .lang-trigger, .lang .lang-option { min-width: 38px; padding-inline: 8px; font-family: var(--mono); font-size: 12px; }
+.lang .lang-trigger, .lang .lang-option { width: 22px; justify-content: center; }
 .lang-menu { display: none; position: absolute; top: 100%; right: 0; z-index: 20; flex-direction: column; margin-top: -1px; }
 .lang-menu .lang-option + .lang-option { margin-top: -1px; }
 .lang-option.active { color: white; background: var(--ink); }

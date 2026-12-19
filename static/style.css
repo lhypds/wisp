@@ -5,18 +5,18 @@ main {
   grid-template-rows: minmax(clamp(410px, 52vh, 560px), auto) minmax(clamp(262px, 29vh, 330px), auto);
   gap: 20px;
 }
-section { display: flex; flex-direction: column; min-width: 0; gap: 10px; }
+section { display: flex; flex-direction: column; min-width: 0; gap: 8px; }
 .signal { grid-area: signal; }
 .detector { grid-area: detector; justify-content: space-between; }
 .activity { grid-area: activity; }
 .events { grid-area: events; }
 p, .events .heading > span, small, .legend, #rotation {
-  font-size: 12px; line-height: 1.6; color: var(--muted); font-weight: 400;
+  font-size: 11px; line-height: 1.5; color: var(--muted); font-weight: 400;
 }
 small { margin-left: 6px; white-space: nowrap; }
 h3 { font-size: 13px; font-weight: 600; }
 time, .metrics > div > div, #events span { font-family: var(--mono); }
-#clock, #source, #events { font-size: 13px; }
+#clock, #source, #events { font-size: 12px; }
 #source { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 #source::before { content: ""; width: 6px; height: 6px; border: 1px solid; }
 #source.live::before { background: currentColor; }
@@ -36,40 +36,40 @@ canvas { display: block; width: 100%; height: 100%; }
   position: absolute; inset: 0; display: grid; place-items: center;
   background: #fff; color: var(--muted); font-size: 13px;
 }
-.plot-footer { min-height: 30px; }
-.legend { gap: 16px; }
+.plot-footer { min-height: 22px; }
+.legend { gap: 12px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend span::before { content: ""; width: 18px; border-top: 1px solid; }
 .legend .motion::before { border-top: 3px solid var(--ink); }
 .legend .calibration::before, .legend .limit::before { border-top-style: dashed; }
 .activity .legend span:first-child::before { border-top: 2px solid var(--ink); }
-.status { gap: 16px; padding: 10px 0; }
-.status svg { flex: none; }
-#state { font-size: 26px; letter-spacing: -.5px; line-height: 1.25; }
-#detail { margin-top: 4px; }
+.status { gap: 12px; padding: 4px 0; }
+.status svg { flex: none; width: 36px; height: 29px; }
+#state { font-size: 20px; letter-spacing: -.5px; line-height: 1.25; }
+#detail { margin-top: 2px; }
 body[data-state="motion"] #state { background: var(--ink); color: white; padding: 1px 6px; }
 .metrics {
   display: grid; grid-template-columns: 1fr 1fr;
-  border-block: 1px solid var(--line); padding: 14px 0;
+  border-block: 1px solid var(--line); padding: 8px 0;
 }
-.metrics > div { min-width: 0; padding-right: 16px; }
-.metrics > div + div { border-left: 1px solid var(--line); padding: 0 0 0 16px; }
-.metrics > div > div { font-size: 12px; color: var(--muted); }
-.metrics strong { font-size: 28px; font-weight: 600; color: var(--ink); letter-spacing: -1px; }
+.metrics > div { min-width: 0; padding-right: 10px; }
+.metrics > div + div { border-left: 1px solid var(--line); padding: 0 0 0 10px; }
+.metrics > div > div { font-size: 11px; color: var(--muted); }
+.metrics strong { font-size: 22px; font-weight: 600; color: var(--ink); letter-spacing: -1px; }
 .metrics canvas { height: 24px; margin-top: 4px; }
 .sensitivity .switch { flex: 1; max-width: 73%; }
 .sensitivity button { flex: 1; }
-.sensitivity p { margin-top: 8px; }
-.tip { border-top: 1px solid var(--line); padding-top: 10px; }
+.sensitivity p { margin-top: 4px; }
+.tip { border-top: 1px solid var(--line); padding-top: 6px; }
 #no-events { margin: auto 0; text-align: center; }
 #events { display: flex; flex-direction: column; flex: 1; margin: 0; padding: 0; }
 #events:empty { display: none; }
-#events li { flex: 1; min-height: 26px; }
+#events li { flex: 1; min-height: 22px; }
 #events li + li { border-top: 1px solid var(--line); }
 .ongoing { font-weight: 700; }
 #error {
   position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
-  background: white; border: 1px solid var(--ink); padding: 10px 16px; color: var(--ink);
+  background: white; border: 1px solid var(--ink); padding: 5px 10px; color: var(--ink);
 }
 @media (max-width: 1000px) {
   main { gap: 12px; }
@@ -95,8 +95,8 @@ body[data-state="motion"] #state { background: var(--ink); color: white; padding
   .detector { display: flex; gap: 12px; }
   .metrics { align-self: stretch; border-block: 1px solid var(--line); padding: 10px 0; }
   .metrics canvas { height: 20px; }
-  .metrics strong { font-size: 24px; }
-  .signal .switch button { padding-inline: 7px; }
+  .metrics strong { font-size: 20px; }
+  .signal .switch button { padding-inline: 5px; }
   .legend span::before { width: 14px; }
   .plot { min-height: 128px; }
 }
