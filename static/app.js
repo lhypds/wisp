@@ -4,9 +4,17 @@ const $ = id => document.getElementById(id);
 const canvas = $('landscape');
 const levels = document.querySelectorAll('[data-level]');
 const clock = t => new Date(t * 1000).toTimeString().slice(0, 8);
+const connection = $('connection').textContent;
+const distribution = $('explanation').textContent;
+const description = canvas.getAttribute('aria-label');
 const label = {
-  quiet: 'Quiet', motion: 'Motion', disconnected: 'No Wi-Fi',
-  calibrating: 'Calibrating', offline: 'Offline',
+  quiet: '信号平稳', motion: '明显波动', disconnected: '未连接 Wi-Fi',
+  calibrating: '校准中', offline: '连接中断', waiting: '等待读数',
+};
+const wave = {
+  quiet: 'M1 19h9l4-6 6 12 6-13 4 7h17',
+  motion: 'M1 19h6l4-9 5 16 7-23 7 32 6-22 4 6h7',
+  calibrating: 'M1 19h8v-8h8v16h8V11h8v8h14',
 };
 let data, paused = false, use3D = true, online = false;
 let yaw = 0.49, pitch = 0.39;
@@ -30,11 +38,10 @@ function displayEvents(events) {
   $('events').replaceChildren(...events.map(({start, end}) => {
     const row = document.createElement('li');
     const time = document.createElement('time');
-    time.append(document.querySelector('.beacon svg').cloneNode(true), clock(start));
-    time.firstChild.setAttribute('width', '17');
-    time.firstChild.setAttribute('height', '17');
+    time.textContent = clock(start);
+    time.dateTime = new Date(start * 1000).toISOString();
     const duration = document.createElement('span');
-    duration.textContent = end === null ? 'Ongoing' : (end - start).toFixed(1) + ' s';
+    duration.textContent = end === null ? '持续中' : (end - start).toFixed(1) + ' 秒';
     duration.classList.toggle('ongoing', end === null);
     row.append(time, duration);
     return row;
@@ -43,9 +50,11 @@ function displayEvents(events) {
 
 function controls() {
   const state = data?.history.at(-1)?.state;
-  const disabled = !online || paused || !state;
-  $('source').textContent = paused ? 'Paused' : !online ? 'Offline' : data.demo ? 'Demo' : 'Live';
-  $('source').className = 'badge ' + (paused || !online ? '' : data.demo ? 'demo' : 'live');
+  const disabled = !online || paused || !state || data.surveying;
+  $('source').textContent = paused ? '已暂停' : !online ? '离线' : data.surveying ? '测绘中' : data.demo ? '模拟数据'
+    : state === 'disconnected' ? '等待连接' : '实时';
+  $('source').className = disabled || state === 'disconnected' ? '' : data.demo ? 'demo' : 'live';
+  $('pause').disabled = !data?.history.length || data.surveying;
   $('calibrate').disabled = disabled || state === 'calibrating' || state === 'disconnected';
   for (const btn of levels) {
     btn.disabled = disabled;
@@ -55,26 +64,43 @@ function controls() {
 
 function render() {
   controls();
+  const surveying = online && data.surveying;
+  $('survey-note').hidden = !surveying;
+  $('monitor').hidden = surveying;
+  if (surveying) {
+    $('clock').textContent = '';
+    $('error').hidden = true;
+    return;
+  }
   const current = data?.history.at(-1);
-  if (!current && online) return;
-  const state = online ? current.state : 'offline';
-  document.body.dataset.state = state;
-  $('state').textContent = label[state];
+  const state = online ? current?.state ?? 'waiting' : 'offline';
+  if (document.body.dataset.state !== state) {
+    document.body.dataset.state = state;
+    $('state').textContent = label[state];
+    $('wave').setAttribute('d', wave[state] ?? 'M1 19h46');
+  }
+  $('connection').textContent = data?.demo ? '正在展示模拟数据，未读取真实 Wi-Fi 信号。' : connection;
   const recent = data?.events[0];
   const details = {
-    calibrating: `Keep still · ${Math.max(1, Math.ceil(data?.remaining))} s left`,
-    motion: current?.t - recent?.start > 45 ? 'If the room is still, recalibrate' : 'Signal changes detected',
-    quiet: recent ? 'Last motion at ' + clock(recent.start) : 'No motion detected',
-    disconnected: 'Waiting for a Wi-Fi link',
-    offline: 'Reconnecting to Wisp…',
+    calibrating: `请保持周围静止，还需 ${Math.max(1, Math.ceil(data?.remaining))} 秒`,
+    motion: current?.t - recent?.start > 45 ? '如果周围静止，请重新校准。' : '信号强度出现连续起伏。',
+    quiet: recent ? '上次波动发生在 ' + clock(recent.start) : '暂未发现持续的明显波动。',
+    disconnected: '请检查 Wi-Fi 连接，连上后将自动校准。',
+    offline: '正在重新连接 Wisp…',
+    waiting: '正在等待第一条信号读数…',
   };
   $('detail').textContent = details[state];
-  $('signal').textContent = online ? current.rssi ?? '—' : '—';
-  $('variation').textContent = online ? current.variation?.toFixed(2) ?? '—' : '—';
-  $('limit').textContent = online && current.threshold !== null ?
-    `Threshold ${current.threshold.toFixed(2)} dB` : 'Threshold';
-  if (!online) return;
+  $('signal').textContent = online ? current?.rssi ?? '—' : '—';
+  $('variation').textContent = online ? current?.variation?.toFixed(2) ?? '—' : '—';
+  $('limit').textContent = online && current?.threshold != null ?
+    `阈值 ${current.threshold.toFixed(2)} dB` : '阈值';
+  if (!online || !current) {
+    $('empty').hidden = false;
+    $('empty').textContent = details[state];
+    return;
+  }
   $('clock').textContent = clock(current.t);
+  $('empty').textContent = '等待 Wi-Fi 连接…';
   $('empty').hidden = data.history.some(s => current.t - s.t <= 30 && s.rssi !== null);
   document.querySelector('.calibration').hidden =
     !data.history.some(s => current.t - s.t <= 30 && s.state === 'calibrating');
@@ -97,7 +123,7 @@ async function poll() {
     }
     if (!paused) render();
   }
-  setTimeout(poll, online ? 200 : 1000);
+  setTimeout(poll, online && !data.surveying ? 200 : 1000);
 }
 
 async function configure(command) {
@@ -109,7 +135,7 @@ async function configure(command) {
     if (!response.ok) throw Error();
     $('error').hidden = true;
   } catch {
-    $('error').textContent = 'Could not update the detector. Try again.';
+    $('error').textContent = '设置未生效，请重试。';
     $('error').hidden = false;
   }
 }
@@ -118,10 +144,8 @@ for (const btn of levels) btn.onclick = () => configure({sensitivity: btn.datase
 $('calibrate').onclick = () => configure({calibrate: true});
 $('pause').onclick = () => {
   paused = !paused;
-  const action = paused ? 'Resume' : 'Pause';
-  $('pause').lastElementChild.textContent = action;
-  $('pause').title = action + ' display';
-  $('pause').setAttribute('aria-label', action + ' display');
+  $('pause').lastElementChild.textContent = paused ? '恢复显示' : '暂停显示';
+  $('pause').title = paused ? '恢复实时显示' : '暂停画面，后台继续监测';
   $('pause-icon').setAttribute('d', paused ? 'M7 5l11 7L7 19Z' : 'M8 5v14M16 5v14');
   controls();
 };
@@ -133,12 +157,8 @@ function changeView(is3D) {
   $('trace').setAttribute('aria-pressed', !use3D);
   canvas.classList.toggle('flat', !use3D);
   canvas.tabIndex = use3D ? 0 : -1;
-  canvas.setAttribute('aria-label', use3D ?
-    '3D signal history over 30 seconds. Drag or use arrow keys to rotate.' :
-    'Signal strength over the last 30 seconds in dBm.');
-  $('explanation').textContent = use3D ?
-    'Height shows how often each signal level occurred over 2 seconds.' :
-    'Raw signal strength over the last 30 seconds.';
+  canvas.setAttribute('aria-label', use3D ? description : '近 30 秒的信号强度曲线，单位为 dBm。');
+  $('explanation').textContent = use3D ? distribution : '曲线显示每次测量的信号强度。数值越接近 0，信号越强。';
   drawSignal();
 }
 $('surface').onclick = () => changeView(true);

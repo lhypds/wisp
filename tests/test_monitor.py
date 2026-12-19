@@ -1,7 +1,9 @@
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from detector import CALIBRATION, INTERVAL
-from main import Monitor, demo_reader, format_reading
+from main import Monitor, demo_reader, format_reading, sample_link
 
 
 class MonitorTests(unittest.TestCase):
@@ -39,6 +41,56 @@ class MonitorTests(unittest.TestCase):
                 restarted = self.feed([-60])
                 self.assertEqual(restarted["history"][-1]["state"], "calibrating")
                 self.assertEqual(restarted["events"][0]["end"], active["history"][-1]["t"])
+
+    @patch("main.log")
+    def test_survey_closes_motion_and_resumes_with_fresh_calibration(self, log):
+        self.monitor.configure({"sensitivity": "high"})
+        active = self.feed([-40] * CALIBRATION + [-40, -47] * 12)
+        self.assertFalse(active["surveying"])
+        self.assertIsNone(active["events"][0]["end"])
+        room = SimpleNamespace(survey=SimpleNamespace(active=True))
+        read = Mock(return_value=-62)
+        for _ in range(5):
+            self.assertEqual(sample_link(self.monitor, read, room), INTERVAL)
+        read.assert_not_called()
+        log.assert_not_called()
+        paused = self.monitor.snapshot()
+        self.assertTrue(paused["surveying"])
+        self.assertEqual(paused["history"], [])
+        self.assertEqual(paused["events"][0]["end"], active["history"][-1]["t"])
+
+        room.survey.active = False
+        sample_link(self.monitor, read, room)
+        resumed = self.monitor.snapshot()
+        self.assertFalse(resumed["surveying"])
+        self.assertEqual(resumed["events"], paused["events"])
+        self.assertEqual(resumed["sensitivity"], "high")
+        self.assertEqual(len(resumed["history"]), 1)
+        self.assertEqual(resumed["history"][0]["state"], "calibrating")
+        self.assertEqual(resumed["remaining"], (CALIBRATION - 1) * INTERVAL)
+        self.assertIn("CALIBRATING", log.call_args.args[0])
+
+    @patch("main.log")
+    def test_survey_starting_during_read_drops_the_sample(self, log):
+        room = SimpleNamespace(survey=SimpleNamespace(active=False))
+
+        def read():
+            room.survey.active = True
+            return -82
+
+        sample_link(self.monitor, read, room)
+        self.assertTrue(self.monitor.snapshot()["surveying"])
+        self.assertEqual(self.monitor.snapshot()["history"], [])
+        log.assert_not_called()
+
+    @patch("main.log")
+    def test_no_web_needs_no_survey_and_preserves_demo_logs(self, log):
+        monitor = Monitor(demo=True)
+        self.assertEqual(sample_link(monitor, lambda: -40), INTERVAL)
+        self.assertIn("DEMO | RSSI", log.call_args.args[0])
+        self.assertEqual(sample_link(monitor, lambda: None), 1)
+        self.assertFalse(monitor.snapshot()["surveying"])
+        self.assertEqual(monitor.snapshot()["history"][-1]["state"], "disconnected")
 
     def test_settings_and_logs(self):
         self.feed([-40] * CALIBRATION)

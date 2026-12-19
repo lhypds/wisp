@@ -6,3 +6,7 @@ wisp.log
 
 __pycache__/
 *.py[cod]
+
+.build/
+.wisp-room.json
+.wisp-survey.json

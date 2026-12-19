@@ -8,6 +8,9 @@ from collections import deque
 from datetime import datetime
 
 from detector import CALIBRATION, INTERVAL, SENSITIVITIES, MotionDetector, Reading
+from room import RoomMonitor
+from room_demo import demo_room
+from scanning import scan
 from webserver import make_server
 from wifi import create_reader
 
@@ -36,12 +39,25 @@ class Monitor:
     def __init__(self, sensitivity="normal", demo=False):
         self.detector = MotionDetector(sensitivity)
         self.demo = demo
+        self.surveying = False
         self.lock = threading.Lock()
         self.history = deque(maxlen=int(62 / INTERVAL))
         self.events = deque(maxlen=5)
 
+    def pause_for_survey(self):
+        """End the stationary session before the receiver moves."""
+        with self.lock:
+            if self.surveying:
+                return
+            self.surveying = True
+            if self.events and self.events[0]["end"] is None:
+                self.events[0]["end"] = self.history[-1]["t"]
+            self.history.clear()
+            self.detector.reset()
+
     def record(self, rssi, now, wall_time):
         with self.lock:
+            self.surveying = False
             reading = self.detector.update(rssi, now)
             stamp = round(wall_time, 3)
             sample = {
@@ -69,6 +85,7 @@ class Monitor:
         with self.lock:
             return {
                 "demo": self.demo,
+                "surveying": self.surveying,
                 "sensitivity": self.detector.sensitivity,
                 "remaining": self.detector.remaining * INTERVAL,
                 "history": list(self.history),
@@ -94,12 +111,33 @@ def demo_reader(monitor):
     return read
 
 
+def sample_link(monitor, read, room=None):
+    """Poll the stationary receiver once and return the delay until its next poll."""
+    if room is None or not room.survey.active:
+        try:
+            rssi = read()
+        except OSError as exc:
+            log(f"Wi-Fi read error: {exc}")
+            rssi = None
+        # A survey can start during a blocking radio read. Drop that sample too.
+        if room is None or not room.survey.active:
+            reading = monitor.record(rssi, time.monotonic(), time.time())
+            log(("DEMO | " if monitor.demo else "") + format_reading(reading))
+            return INTERVAL if rssi is not None else 1
+    monitor.pause_for_survey()
+    return INTERVAL
+
+
 def run(args):
     monitor = Monitor(args.sensitivity, args.demo)
     read = demo_reader(monitor) if args.demo else create_reader(args.interface)
-    server = None
+    server = room = None
     if not args.no_web:
-        server = make_server(args.port, monitor.snapshot, monitor.configure)
+        preview = demo_room()
+        room = preview if args.demo else RoomMonitor(lambda: scan(args.interface))
+        server = make_server(args.port, monitor.snapshot, monitor.configure, room, preview)
+        for source in {room, preview}:
+            threading.Thread(target=source.run, daemon=True).start()
         threading.Thread(target=server.serve_forever, daemon=True).start()
         log(f"Dashboard at http://127.0.0.1:{server.server_port}/")
 
@@ -110,14 +148,7 @@ def run(args):
     try:
         while True:
             start = time.monotonic()
-            try:
-                rssi = read()
-            except OSError as exc:
-                log(f"Wi-Fi read error: {exc}")
-                rssi = None
-            reading = monitor.record(rssi, time.monotonic(), time.time())
-            log(("DEMO | " if args.demo else "") + format_reading(reading))
-            period = INTERVAL if rssi is not None else 1
+            period = sample_link(monitor, read, room)
             time.sleep(max(0, start + period - time.monotonic()))
     finally:
         if server:
