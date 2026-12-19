@@ -1,18 +1,25 @@
 // Draw at the display's pixel density while keeping all coordinates in CSS pixels.
-const mint = '#50edcb', orange = '#ffad61', violet = '#b09bff';
-const color = state => state === 'motion' ? orange : state === 'calibrating' ? violet : mint;
+const ink = '#111111', muted = '#666666', grid = '#dddddd', fine = '#eeeeee';
+const style = {
+  quiet: {tone: muted, width: 1, dash: []},
+  motion: {tone: ink, width: 2.5, dash: []},
+  calibrating: {tone: muted, width: 1, dash: [4, 3]},
+};
+const elapsed = seconds => seconds ? `−${seconds} 秒` : '现在';
 
 function prepare(canvas) {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   const scale = Math.min(2, window.devicePixelRatio || 1);
-  if (canvas.width !== w * scale || canvas.height !== h * scale) {
-    canvas.width = w * scale;
-    canvas.height = h * scale;
+  const width = Math.round(w * scale), height = Math.round(h * scale);
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
   }
   const ctx = canvas.getContext('2d');
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  ctx.font = '11px ui-monospace, Menlo, monospace';
+  ctx.font = '11px ui-monospace, Menlo, "PingFang SC", monospace';
+  ctx.setLineDash([]);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   ctx.textBaseline = 'middle';
@@ -54,20 +61,24 @@ export function surface(canvas, history, yaw, pitch) {
     ];
   }
 
-  ctx.fillStyle = '#91a6ba';
+  const timeWidth = project(1, 0)[0] - project(0, 0)[0];
+  const timeStep = timeWidth > 390 ? 5 : timeWidth > 180 ? 10 : timeWidth > 110 ? 15 : 30;
+  ctx.fillStyle = muted;
   for (let i = 0; i <= 30; i++) {
     const a = project(i / 30, 0);
-    line(ctx, a, project(i / 30, 1), i % 5 ? '#1b2c38' : '#2b4250');
-    if (i % (w > 550 ? 5 : 10) === 0) {
-      ctx.fillText(i === 30 ? 'Now' : `−${30 - i}s`, a[0], a[1] + 16);
+    line(ctx, a, project(i / 30, 1), i % 5 ? fine : grid);
+    if (i % timeStep === 0) {
+      ctx.fillText(elapsed(30 - i), a[0], a[1] + 16);
     }
   }
-  const step = Math.ceil((high - low) / (w > 450 ? 25 : 15)) * 5;
+  const depthHeight = project(1, 0)[1] - project(1, 1)[1];
+  const labels = Math.max(1, Math.min(5, Math.floor(depthHeight / 18)));
+  const step = Math.ceil((high - low) / (5 * labels)) * 5;
   for (let i = low; i <= high; i++) {
     const z = (i - low) / (high - low);
     const a = project(1, z);
     const major = (i - low) % step === 0;
-    line(ctx, project(0, z), a, major ? '#2b4250' : '#1b2c38');
+    line(ctx, project(0, z), a, major ? grid : fine);
     if (major) {
       ctx.textAlign = 'left';
       ctx.fillText(i + (i === low ? ' dBm' : ''), a[0] + 9, a[1]);
@@ -89,8 +100,12 @@ export function surface(canvas, history, yaw, pitch) {
   }
 
   // Paint far to near. Opaque skirts hide the rear contours of each ridge.
+  // Give each visible contour a few pixels, including on small screens.
+  // All readings still contribute to the histogram, even between contours.
+  const spacing = 30 * 6 / Math.max(1, timeWidth);
   let recent = [], previous;
-  for (const sample of history) {
+  for (let i = 0; i < history.length; i++) {
+    const sample = history[i], next = history[i + 1];
     if (sample.rssi === null || sample.t - previous > 1) recent = [];
     previous = sample.t;
     if (sample.rssi === null || now - sample.t > 32) continue;
@@ -98,24 +113,27 @@ export function surface(canvas, history, yaw, pitch) {
     while (sample.t - recent[0].t >= 2) recent.shift();
     const x = 1 - (now - sample.t) / 30;
     if (x < 0) continue;
+    if (next?.state === sample.state && next.t - sample.t <= 1 &&
+        Math.floor(sample.t / spacing) === Math.floor(next.t / spacing)) continue;
     const weights = recent.map(s => kernel(s.rssi));
     const a = project(x, 0), b = project(x, 1);
     const light = ctx.createLinearGradient(a[0], 0, b[0], 0);
-    const tint = color(sample.state);
+    const {tone, width, dash} = style[sample.state];
     ctx.beginPath();
     for (let j = 0; j <= steps; j++) {
       const density = weights.reduce((sum, row) => sum + row[j], 0) / weights.length;
       const z = j / steps;
       ctx.lineTo(...project(x, z, density));
       if (j % 2 === 0 || j === steps) {
-        const opacity = Math.round(22 + 233 * Math.min(1, density * 2.8));
-        light.addColorStop(z, tint + opacity.toString(16));
+        const opacity = Math.round(24 + 231 * Math.min(1, density * 4));
+        light.addColorStop(z, tone + opacity.toString(16));
       }
     }
-    ctx.fillStyle = '#0b1922';
+    ctx.fillStyle = '#ffffff';
     ctx.fill();
     ctx.strokeStyle = light;
-    ctx.lineWidth = Math.max(0.8, Math.min(1.3, w / 580));
+    ctx.lineWidth = Math.min(width, 1.8);
+    ctx.setLineDash(dash);
     ctx.stroke();
   }
 }
@@ -134,60 +152,60 @@ export function trace(canvas, history, key, seconds, mini = false) {
     high = Math.max(...values) + 0.3;
   }
   const left = mini ? 0 : signal ? 56 : 42;
-  const right = mini ? w : w - 16;
+  const right = mini ? w : w - 18;
   const top = mini ? 1 : 12, bottom = mini ? h - 1 : h - 24;
   const x = t => right - (now - t) * (right - left) / seconds;
   const y = value => bottom - (value - low) * (bottom - top) / (high - low);
 
   if (!mini) {
-    ctx.fillStyle = '#91a6ba';
+    ctx.fillStyle = muted;
     ctx.textAlign = 'right';
     const rows = signal ? (high - low) / 5 : high;
     const step = Math.ceil(rows / 4);
     for (let i = 0; i <= rows; i += step) {
       const v = low + (signal ? i * 5 : i);
       ctx.fillText(v + (i ? '' : signal ? ' dBm' : ' dB'), left - 8, y(v));
-      line(ctx, [left, y(v)], [right, y(v)], '#263441');
+      line(ctx, [left, y(v)], [right, y(v)], grid);
     }
     ctx.textAlign = 'center';
     for (let i = 0; i <= seconds; i += seconds / (w > 470 ? 6 : 3)) {
       const tick = x(now - i);
-      ctx.fillText(i ? `−${i}s` : 'Now', tick, bottom + 17);
-      line(ctx, [tick, top], [tick, bottom], '#1e2b36');
+      ctx.fillText(elapsed(i), tick, bottom + 17);
+      line(ctx, [tick, top], [tick, bottom], fine);
     }
   }
-  let previous;
-  for (const sample of samples) {
-    if (previous && sample.t - previous.t <= 1) {
-      const a = x(previous.t), b = x(sample.t);
-      if (!mini && sample.state === 'motion') {
-        ctx.fillStyle = '#ffad6115';
-        ctx.fillRect(a, top, b - a, bottom - top);
-      }
-      if (previous[key] !== null && sample[key] !== null) {
-        const stroke = mini ? (signal ? '#64cbff' : mint) : color(sample.state);
-        line(ctx, [a, y(previous[key])], [b, y(sample[key])], stroke, mini ? 1.5 : 1.9);
-      }
+  if (!mini) {
+    ctx.fillStyle = '#e7e7e7';
+    for (let i = 1; i < samples.length; i++) {
+      const a = samples[i - 1], b = samples[i];
+      if (b.state !== 'motion' || b.t - a.t > 1) continue;
+      const start = Math.floor(x(a.t));
+      ctx.fillRect(start, top, Math.ceil(x(b.t)) - start, bottom - top);
     }
-    previous = sample;
   }
-  if (!mini && !signal) {
+  function series(field, tone, width, dash = [], state) {
     ctx.beginPath();
-    let last;
-    for (const sample of samples) {
-      if (sample.threshold === null) {
-        last = null;
-        continue;
-      }
-      const p = [x(sample.t), y(sample.threshold)];
-      if (!last || sample.t - last.t > 1) ctx.moveTo(...p);
-      else ctx.lineTo(...p);
-      last = sample;
+    let last = null;
+    for (let i = 1; i < samples.length; i++) {
+      const a = samples[i - 1], b = samples[i];
+      if (a[field] === null || b[field] === null || b.t - a.t > 1 || (state && b.state !== state)) continue;
+      if (a !== last) ctx.moveTo(x(a.t), y(a[field]));
+      ctx.lineTo(x(b.t), y(b[field]));
+      last = b;
     }
-    ctx.strokeStyle = '#99acc3';
-    ctx.lineWidth = 1.3;
-    ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = tone;
+    ctx.lineWidth = width;
+    ctx.setLineDash(dash);
     ctx.stroke();
-    ctx.setLineDash([]);
+  }
+
+  if (mini) series(key, ink, 1.2);
+  else if (signal) {
+    for (const [state, {tone, width, dash}] of Object.entries(style)) {
+      series(key, tone, width, dash, state);
+    }
+  } else {
+    series(key, ink, 1.6);
+    series('threshold', muted, 1.2, [5, 4]);
   }
 }

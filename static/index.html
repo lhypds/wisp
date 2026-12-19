@@ -1,129 +1,146 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#090d12">
-  <title>Wisp · Wi-Fi motion monitor</title>
+  <meta name="theme-color" content="#fafafa">
+  <title>Wisp · 空间定位</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/style.css">
-  <script type="module" src="/app.js"></script>
+  <link rel="stylesheet" href="/base.css">
+  <link rel="stylesheet" href="/room.css">
+  <script type="module" src="/room.js"></script>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <svg width="37" height="35" viewBox="0 0 37 35" aria-hidden="true">
-        <path d="M3 19v4m7-12v16m8-23v26m8-22v15m7-11v4" stroke-width="4.4"/>
-      </svg>
-      <h1>Wisp</h1><span>Wi-Fi motion monitor</span>
-    </div>
+  <header class="top">
+    <a class="wordmark" href="/">Wisp</a>
+    <nav><a href="/signal">信号监测</a><a href="/" aria-current="page">空间定位</a><a href="/survey">路由器测绘</a></nav>
     <div class="tools">
-      <span id="source" class="badge">Connecting</span>
-      <time id="clock"></time>
-      <button id="pause" aria-label="Pause display" title="Pause display">
-        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-          <path id="pause-icon" d="M8 5v14M16 5v14" stroke-width="3"/>
-        </svg>
-        <span>Pause</span>
-      </button>
+      <button id="help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.3L12 13v1m0 3v.1"/></svg>怎么用</button>
+      <a id="preview" href="/?preview" class="btn">查看示例</a>
+      <button id="stop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" fill="currentColor"/></svg>停止扫描</button>
     </div>
   </header>
 
+  <p id="banner" role="status" hidden></p>
+  <p id="moving" hidden>路由器测绘中，空间定位已暂停。将 Mac 放回原位后，请<a href="/survey">结束测绘</a>。</p>
+  <p id="warning" role="alert" hidden></p>
   <main>
-    <section class="signal">
+    <section class="guide">
+      <div class="heading"><h2 id="guide-title">定位向导</h2><span id="trained-count"></span></div>
+      <ol id="steps" aria-label="定位设置进度">
+        <li><span>1</span>选择 Wi-Fi</li><li><span>2</span>采集空房</li><li><span>3</span>采集分区</li>
+      </ol>
+      <div class="instruction">
+        <h1 id="task" aria-live="polite">正在连接 Wisp</h1>
+        <p id="hint">请稍候，正在读取本机的采集进度。</p>
+        <div class="progress-row" hidden>
+          <progress id="progress" max="6" value="0" aria-label="有效扫描次数"></progress><output id="amount"></output>
+        </div>
+        <p id="delay" hidden></p>
+      </div>
+      <div class="target" hidden>
+        <label for="zone">采集目标</label>
+        <select id="zone"></select>
+        <button id="forget" title="删除所选记录" hidden>删除</button>
+      </div>
+      <button class="primary" id="next" hidden></button>
+      <div class="single">只有 1 个 Wi-Fi？<a href="/signal">直接看信号监测 <span aria-hidden="true">→</span></a></div>
+    </section>
+
+    <section class="map">
       <div class="heading">
-        <h2>Signal history</h2>
-        <div class="switch" id="views" role="group" aria-label="Signal view">
-          <button id="surface" aria-pressed="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m12 2 9 5v10l-9 5-9-5V7zm0 20V12L3 7m9 5 9-5"/>
-            </svg>3D
-          </button>
-          <button id="trace" aria-pressed="false">
-            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M2 12h4l3-8 5 16 3-8h5"/>
-            </svg>Trace
-          </button>
+        <div class="inline"><h2>房间地图</h2><span id="size"></span></div>
+        <div class="inline">
+          <div class="switch" role="group" aria-label="视角">
+            <button id="perspective" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zm0 20V12L3 7m9 5 9-5"/></svg>3D</button>
+            <button id="flat" aria-pressed="false">俯视</button>
+          </div>
+          <button id="reset" title="重置视角" aria-label="重置视角"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3.5 10a8.5 8.5 0 1 1 2 8"/></svg></button>
+          <button id="settings" disabled>房间设置</button>
         </div>
       </div>
-      <p id="explanation">Height shows how often each signal level occurred over 2 seconds.</p>
-      <div class="plot">
-        <canvas id="landscape" tabindex="0" aria-label="3D signal history over 30 seconds. Drag or use arrow keys to rotate."></canvas>
-        <div id="empty" hidden>Waiting for Wi-Fi</div>
+      <div class="stage">
+        <canvas id="floor" aria-label="房间分区图。拖动旋转，点击网格选择采集目标，也可使用采集目标菜单。"></canvas>
       </div>
-      <div class="plot-footer">
-        <div class="legend"><span>Quiet</span><span class="motion">Motion</span><span class="calibration" hidden>Calibrating</span></div>
-        <div id="rotation">
-          <span>Drag to rotate</span>
-          <button id="reset" title="Reset view" aria-label="Reset view">
-            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 4v6h6M3.5 10a8.5 8.5 0 1 1 2 8"/>
-            </svg>
-          </button>
-        </div>
+      <div class="legend">
+        <span>已选</span><span>已采集</span><span>估计位置</span>
+        <small id="gesture">拖动旋转 · 点击分区选择采集目标</small>
+      </div>
+      <p id="map-note" hidden></p>
+    </section>
+
+    <section class="status">
+      <div class="heading"><h2>定位结果</h2><span class="badge" id="scanner">连接中</span></div>
+      <div class="reading"><strong id="location" aria-live="polite">等待数据</strong><p id="detail"></p></div>
+      <p id="quality" role="status" hidden></p>
+      <div class="numbers">
+        <div><strong id="found">—</strong><small>附近信号</small></div>
+        <div><strong id="usable">—</strong><small>可用 / 已选</small></div>
+        <div><strong id="period">—</strong><small>扫描间隔</small></div>
       </div>
     </section>
 
-    <section class="detector">
+    <section class="networks">
       <div class="heading">
-        <h2>Detection</h2>
-        <button id="calibrate" title="Learn the noise level again. Keep the area still for 8 seconds." disabled>
-          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/>
-            <path d="M12 1v5m0 12v5M1 12h5m12 0h5"/>
-          </svg>Calibrate
-        </button>
+        <div class="inline"><h2>已选 Wi-Fi</h2><span id="selected-count"></span></div>
+        <div class="inline"><small id="stamp"></small><button id="choose" disabled>管理 Wi-Fi</button></div>
       </div>
-      <div class="status" role="status">
-        <div class="beacon">
-          <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
-            <path d="M3 18h7l4-10 7 20 4-10h8" stroke-width="2.4"/>
-          </svg>
-        </div>
-        <div><strong id="state">Connecting</strong><p id="detail">Waiting for a reading</p></div>
-      </div>
-      <div class="metrics">
-        <div>
-          <h3>Signal strength</h3>
-          <div><strong id="signal">—</strong> dBm</div>
-          <canvas id="rssi-mini" aria-hidden="true"></canvas>
-        </div>
-        <div>
-          <h3>Variation</h3>
-          <div><strong id="variation">—</strong> dB</div>
-          <canvas id="variation-mini" aria-hidden="true"></canvas>
-        </div>
-      </div>
-      <div class="sensitivity">
-        <h3>Sensitivity</h3>
-        <div class="switch" role="group" aria-label="Detection sensitivity">
-          <button data-level="low">Low</button>
-          <button data-level="normal" aria-pressed="true">Normal</button>
-          <button data-level="high">High</button>
-        </div>
-      </div>
-    </section>
-
-    <section class="activity">
-      <div class="heading">
-        <h2>Motion activity</h2>
-        <div class="legend"><span>Variation</span><span class="limit" id="limit">Threshold</span></div>
-      </div>
-      <div class="plot">
-        <canvas id="activity" aria-label="Variation and detection threshold over the last 60 seconds in dB. Amber bands mark detected motion."></canvas>
-      </div>
-    </section>
-
-    <section class="events">
-      <div class="heading"><h2>Recent motion</h2><span id="event-info">Duration</span></div>
-      <p id="no-events">No motion recorded this session.</p>
-      <ol id="events"></ol>
+      <div id="empty-networks"><p>空间定位需要 3 个稳定信号。选择附近的 Wi-Fi 即可，无需密码。</p></div>
+      <div class="scroll"><table id="signals" hidden>
+        <thead><tr><th>编号</th><th>Wi-Fi 名称</th><th>可见次数</th><th>信号强度</th><th>信道</th><th>位置 X / Y / Z（米）</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
     </section>
   </main>
-  <footer>
-    <span>Motion is estimated from a single Wi-Fi link. The 3D view shows signal history only.</span>
-    <span>Local processing</span>
-  </footer>
-  <p id="error" role="alert" hidden></p>
+  <footer><span>仅估计已采集的地面分区</span><span>数据仅保存在本机</span></footer>
+
+  <dialog id="instructions" aria-labelledby="help-title">
+    <div class="sheet">
+      <div class="heading"><h2 id="help-title">怎么用 Wisp</h2><button class="close" aria-label="关闭">×</button></div>
+      <div><h3>想看有没有信号波动？</h3>
+        <p>1 个 Wi-Fi 就够。Mac 连上 Wi-Fi 后，打开<a href="/signal">信号监测</a>即可。信号变化也可能来自干扰，不能单凭它判断有人走动。</p></div>
+      <div><h3>想估计人在房间里的哪个区域？</h3>
+        <ol class="directions">
+          <li><b>固定 Mac。</b>打开「房间设置」，填写房间尺寸和 Mac 位置。可以先试 2 列 × 1 行，把房间分成左右两区。</li>
+          <li><b>选择 Wi-Fi。</b>扫描周围的 Wi-Fi，每台路由器只选一个稳定信号，至少选 3 台。无需密码，也可跳过路由器坐标。</li>
+          <li><b>采集空房。</b>点击「开始采集空房」，在倒计时内离开。等 6 次有效扫描结束再回来。</li>
+          <li><b>采集分区。</b>在地图上选 A1，点击「开始采集 A1 区」，走到 A1 并留在区内。完成后再采 B1，两区采好就会自动定位。</li>
+        </ol>
+        <p>尽量把所有区域都采一遍。扫描可能需要几秒，黑色区域是当前估计。相似度不足时，地图不会标出位置。</p>
+      </div>
+      <div class="actions"><button class="close primary">知道了</button></div>
+    </div>
+  </dialog>
+  <dialog id="layout">
+    <form>
+      <div class="heading"><h2>房间设置</h2><button type="button" class="close" aria-label="关闭">×</button></div>
+      <p>俯视图左上角为原点。X 向右，Y 向下，Z 为离地高度，单位为米。只需设置要测量的区域，接入点可在房间外。建议先划分 2 至 4 区。</p>
+      <div class="fields">
+        <label>宽度 X<input name="width" type="number" min="1" max="100" step="any" required></label>
+        <label>进深 Y<input name="depth" type="number" min="1" max="100" step="any" required></label>
+        <label>列数<input name="cols" type="number" min="1" max="12" required></label>
+        <label>行数<input name="rows" type="number" min="1" max="12" required></label>
+      </div>
+      <h3>Mac 接收端位置</h3>
+      <div class="fields coords">
+        <label>X<input name="x" type="number" min="0" step="any" required></label>
+        <label>Y<input name="y" type="number" min="0" step="any" required></label>
+        <label>Z<input name="z" type="number" min="0" max="6" step="any" required></label>
+      </div>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="actions"><button class="close" type="button">取消</button><button class="primary">保存布局</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="selection">
+    <form>
+      <div class="heading"><h2>选择 Wi-Fi</h2><button type="button" class="close" aria-label="关闭">×</button></div>
+      <p id="bounds"></p>
+      <input id="filter" type="search" placeholder="搜索网络名称或 BSSID" aria-label="搜索接入点">
+      <div id="options"></div><p id="no-match" hidden>没有找到匹配的 Wi-Fi，请尝试其他名称或标识。</p>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="actions"><span id="count"></span><button type="button" class="close">取消</button><button class="primary">保存选择</button></div>
+    </form>
+  </dialog>
 </body>
 </html>
