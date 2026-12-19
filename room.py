@@ -38,24 +38,24 @@ def validate_layout(room):
             or not all(type(room[k]) is int and 1 <= room[k] <= 12 for k in ("cols", "rows"))
             or room["cols"] * room["rows"] < 2 or not isinstance(room["aps"], list)
             or len(room["aps"]) > 32):
-        raise ValueError("检查地图尺寸、分区数和路由器数量。")
+        raise ValueError("Check the map size, zone count and number of routers.")
 
     receiver = room["receiver"]
     if (not isinstance(receiver, dict) or set(receiver) != {"x", "y", "z"}
             or not _number(receiver["x"], 0, room["width"])
             or not _number(receiver["y"], 0, room["depth"])
             or not _number(receiver["z"], 0, 6)):
-        raise ValueError("接收端应在房间内，高度为 0 至 6 米。")
+        raise ValueError("The receiver must be inside the room, 0 to 6 m above the floor.")
 
     ids = set()
     for ap in room["aps"]:
         if (not isinstance(ap, dict) or set(ap) not in ({"id"}, {"id", "x", "y", "z"})
                 or not all(_number(ap[axis], -500, 500) for axis in "xyz" if axis in ap)):
-            raise ValueError("接入点坐标可留空，或完整填写 x、y、z，范围为 -500 至 500 米。")
+            raise ValueError("Leave access point coordinates empty, or fill in all of x, y and z between -500 and 500 m.")
         key = ap["id"]
         if (not isinstance(key, str) or not re.fullmatch(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", key)
                 or key in ids):
-            raise ValueError("接入点标识无效或重复。")
+            raise ValueError("Invalid or duplicate access point ID.")
         ids.add(key)
     return ids
 
@@ -114,7 +114,7 @@ class RoomMonitor:
             try:
                 self.layout, self.profiles = load_room(path)
             except (OSError, ValueError, KeyError, TypeError, RecursionError):
-                self.error = "无法读取本地地图文件。请先备份 .wisp-room.json，再重新设置。"
+                self.error = "Cannot read the local map file. Back up .wisp-room.json, then set up the room again."
         self.issue = calibration_issue(self.profiles, self._required())
 
     def _reset(self, state):
@@ -163,9 +163,9 @@ class RoomMonitor:
         with self.lock:
             survey = self.survey
             if not isinstance(command, dict):
-                raise ValueError("无效的测绘操作。")
+                raise ValueError("Invalid survey action.")
             if self.capture:
-                raise ValueError("请先完成或取消空间定位的采集。")
+                raise ValueError("Finish or cancel the room map capture first.")
             if survey.error:
                 raise ValueError(survey.error)
             if command == {"action": "start"}:
@@ -179,21 +179,21 @@ class RoomMonitor:
                 else:
                     return
             elif not survey.active:
-                raise ValueError("请先开始测绘。")
+                raise ValueError("Start the survey first.")
             elif command == {"action": "end"}:
                 if survey.recording:
-                    raise ValueError("请先完成或取消当前测点。")
+                    raise ValueError("Finish or cancel the current station first.")
                 survey.active = False
                 survey.notice = None
                 self._stop()
                 if survey.resume:
                     self._start()
             elif not self.running:
-                raise ValueError("扫描已暂停，请先重试。")
+                raise ValueError("Scanning is paused. Retry it first.")
             else:
                 if command.get("action") == "measure" and (
                         not self._current(time.monotonic()) or not self._frame()):
-                    raise ValueError("暂未收到所选 Wi-Fi，请等待新一轮扫描。")
+                    raise ValueError("The selected Wi-Fi has not been seen yet. Wait for the next scan.")
                 survey.control(command, time.monotonic(), self.seen)
             # An in-flight scan might have started while the laptop was moving.
             self._reset("surveying" if survey.active else "waiting" if self.running else "idle")
@@ -213,7 +213,7 @@ class RoomMonitor:
         with self.lock:
             now = time.monotonic()
             if self.survey.active:
-                raise ValueError("正在测绘路由器，请先将 Mac 放回原位并结束测绘。")
+                raise ValueError("A router survey is in progress. Put the Mac back in place and end the survey first.")
             if command == {"action": "start"}:
                 if not self.running:
                     self._start()
@@ -222,9 +222,9 @@ class RoomMonitor:
             elif command == {"action": "cancel"}:
                 self._reset("waiting" if self.running else "idle")
             elif not isinstance(command, dict):
-                raise ValueError("无效指令")
+                raise ValueError("Invalid command.")
             elif self.capture:
-                raise ValueError("请先完成或取消当前采集。")
+                raise ValueError("Finish or cancel the current capture first.")
             elif command.get("action") == "layout" and set(command) <= {"action", "room", "clear"}:
                 layout = command.get("room")
                 ids = validate_layout(layout)
@@ -233,7 +233,7 @@ class RoomMonitor:
                 selected = {ap["id"] for ap in self.layout["aps"]}
                 known = self.seen.keys() | selected
                 if not ids <= known:
-                    raise ValueError("请先扫描并选择可识别的接入点。")
+                    raise ValueError("Scan and select identifiable access points first.")
                 if layout != self.layout:
                     # Fingerprints use BSSIDs. Map markers and display order
                     # can change without interrupting an active estimate.
@@ -242,25 +242,25 @@ class RoomMonitor:
                         for key in ("width", "depth", "cols", "rows", "receiver")
                     )
                     if self.profiles and not compatible and command.get("clear") is not True:
-                        raise ValueError("改变布局需要重新采集。请确认清除已有指纹。")
+                        raise ValueError("Changing the layout requires new captures. Confirm to clear the existing fingerprints.")
                     self._commit(layout, self.profiles if compatible else {}, reset=not compatible)
             elif command.get("action") == "capture" and set(command) == {"action", "zone"}:
                 zone = command["zone"]
                 if zone not in zones(self.layout):
-                    raise ValueError("分区不存在。")
+                    raise ValueError("That zone does not exist.")
                 if not self.running or not self._current(now) or len(self._frame()) < self._required():
-                    raise ValueError("至少需要 3 个接入点，且已选信号中至少有三分之二可用。")
+                    raise ValueError("At least 3 access points are needed, and at least two thirds of the selected signals must be usable.")
                 if zone != "empty" and "empty" not in self.profiles:
-                    raise ValueError("请先采集空房基线。")
+                    raise ValueError("Capture the empty-room baseline first.")
                 self._reset("capturing")
                 self.capture = dict(zone=zone, start=now + (1 if self.demo else CAPTURE_DELAY), frames=[])
             elif command.get("action") == "forget" and set(command) == {"action", "zone"}:
                 zone = command["zone"]
                 if not isinstance(zone, str) or zone not in self.profiles:
-                    raise ValueError("没有该分区的指纹。")
+                    raise ValueError("No fingerprint for that zone.")
                 self._commit(self.layout, {k: v for k, v in self.profiles.items() if k != zone})
             else:
-                raise ValueError("无效指令")
+                raise ValueError("Invalid command.")
 
     def _accept(self, networks, start, now):
         # CoreWLAN sometimes returns within ~0.2 s with the same RSSIs
@@ -347,7 +347,7 @@ class RoomMonitor:
                 with self.lock:
                     if generation == self.generation:
                         self._stop()
-                        self.error = str(exc)[:300] or "扫描失败，请重试。"
+                        self.error = str(exc)[:300] or "Scan failed. Please retry."
             finally:
                 with self.lock:
                     self.busy = False

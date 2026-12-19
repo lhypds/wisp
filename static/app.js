@@ -1,22 +1,16 @@
+import {t, onLangChange} from './i18n.js';
 import {surface, trace} from './charts.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('landscape');
 const levels = document.querySelectorAll('[data-level]');
 const clock = t => new Date(t * 1000).toTimeString().slice(0, 8);
-const connection = $('connection').textContent;
-const distribution = $('explanation').textContent;
-const description = canvas.getAttribute('aria-label');
-const label = {
-  quiet: '信号平稳', motion: '明显波动', disconnected: '未连接 Wi-Fi',
-  calibrating: '校准中', offline: '连接中断', waiting: '等待读数',
-};
 const wave = {
   quiet: 'M1 19h9l4-6 6 12 6-13 4 7h17',
   motion: 'M1 19h6l4-9 5 16 7-23 7 32 6-22 4 6h7',
   calibrating: 'M1 19h8v-8h8v16h8V11h8v8h14',
 };
-let data, paused = false, use3D = true, online = false;
+let data, paused = false, use3D = true, online = false, polled = false, failed = false;
 let yaw = 0.49, pitch = 0.39;
 
 function drawSignal() {
@@ -41,7 +35,8 @@ function displayEvents(events) {
     time.textContent = clock(start);
     time.dateTime = new Date(start * 1000).toISOString();
     const duration = document.createElement('span');
-    duration.textContent = end === null ? '持续中' : (end - start).toFixed(1) + ' 秒';
+    duration.textContent = end === null ? t('signal.events.ongoing') :
+      t('signal.events.seconds', {n: (end - start).toFixed(1)});
     duration.classList.toggle('ongoing', end === null);
     row.append(time, duration);
     return row;
@@ -51,8 +46,8 @@ function displayEvents(events) {
 function controls() {
   const state = data?.history.at(-1)?.state;
   const disabled = !online || paused || !state || data.surveying;
-  $('source').textContent = paused ? '已暂停' : !online ? '离线' : data.surveying ? '测绘中' : data.demo ? '模拟数据'
-    : state === 'disconnected' ? '等待连接' : '实时';
+  $('source').textContent = t('signal.source.' + (paused ? 'paused' : !online ? 'offline' : data.surveying ? 'surveying'
+    : data.demo ? 'demo' : state === 'disconnected' ? 'waiting' : 'live'));
   $('source').className = disabled || state === 'disconnected' ? '' : data.demo ? 'demo' : 'live';
   $('pause').disabled = !data?.history.length || data.surveying;
   $('calibrate').disabled = disabled || state === 'calibrating' || state === 'disconnected';
@@ -70,37 +65,38 @@ function render() {
   if (surveying) {
     $('clock').textContent = '';
     $('error').hidden = true;
+    failed = false;
     return;
   }
   const current = data?.history.at(-1);
   const state = online ? current?.state ?? 'waiting' : 'offline';
   if (document.body.dataset.state !== state) {
     document.body.dataset.state = state;
-    $('state').textContent = label[state];
     $('wave').setAttribute('d', wave[state] ?? 'M1 19h46');
   }
-  $('connection').textContent = data?.demo ? '正在展示模拟数据，未读取真实 Wi-Fi 信号。' : connection;
+  $('state').textContent = t('signal.state.' + state);
+  $('connection').textContent = t(data?.demo ? 'signal.connection.demo' : 'signal.connection');
   const recent = data?.events[0];
   const details = {
-    calibrating: `请保持周围静止，还需 ${Math.max(1, Math.ceil(data?.remaining))} 秒`,
-    motion: current?.t - recent?.start > 45 ? '如果周围静止，请重新校准。' : '信号强度出现连续起伏。',
-    quiet: recent ? '上次波动发生在 ' + clock(recent.start) : '暂未发现持续的明显波动。',
-    disconnected: '请检查 Wi-Fi 连接，连上后将自动校准。',
-    offline: '正在重新连接 Wisp…',
-    waiting: '正在等待第一条信号读数…',
+    calibrating: t('signal.detail.calibrating', {n: Math.max(1, Math.ceil(data?.remaining))}),
+    motion: t(current?.t - recent?.start > 45 ? 'signal.detail.motionLong' : 'signal.detail.motion'),
+    quiet: recent ? t('signal.detail.quietSince', {time: clock(recent.start)}) : t('signal.detail.quiet'),
+    disconnected: t('signal.detail.disconnected'),
+    offline: t('signal.detail.offline'),
+    waiting: t('signal.detail.waiting'),
   };
   $('detail').textContent = details[state];
   $('signal').textContent = online ? current?.rssi ?? '—' : '—';
   $('variation').textContent = online ? current?.variation?.toFixed(2) ?? '—' : '—';
   $('limit').textContent = online && current?.threshold != null ?
-    `阈值 ${current.threshold.toFixed(2)} dB` : '阈值';
+    t('signal.activity.thresholdValue', {value: current.threshold.toFixed(2)}) : t('signal.activity.threshold');
   if (!online || !current) {
     $('empty').hidden = false;
     $('empty').textContent = details[state];
     return;
   }
   $('clock').textContent = clock(current.t);
-  $('empty').textContent = '等待 Wi-Fi 连接…';
+  $('empty').textContent = t('signal.empty.wifi');
   $('empty').hidden = data.history.some(s => current.t - s.t <= 30 && s.rssi !== null);
   document.querySelector('.calibration').hidden =
     !data.history.some(s => current.t - s.t <= 30 && s.state === 'calibrating');
@@ -121,6 +117,7 @@ async function poll() {
     } catch {
       online = false;
     }
+    polled = true;
     if (!paused) render();
   }
   setTimeout(poll, online && !data.surveying ? 200 : 1000);
@@ -133,19 +130,26 @@ async function configure(command) {
       body: JSON.stringify(command), signal: AbortSignal.timeout(3000),
     });
     if (!response.ok) throw Error();
-    $('error').hidden = true;
+    failed = false;
   } catch {
-    $('error').textContent = '设置未生效，请重试。';
-    $('error').hidden = false;
+    failed = true;
   }
+  showError();
+}
+function showError() {
+  $('error').textContent = t('signal.error.control');
+  $('error').hidden = !failed;
 }
 
 for (const btn of levels) btn.onclick = () => configure({sensitivity: btn.dataset.level});
 $('calibrate').onclick = () => configure({calibrate: true});
+function pauseLabel() {
+  $('pause').lastElementChild.textContent = t(paused ? 'signal.resume' : 'signal.pause');
+  $('pause').title = t(paused ? 'signal.resume.title' : 'signal.pause.title');
+}
 $('pause').onclick = () => {
   paused = !paused;
-  $('pause').lastElementChild.textContent = paused ? '恢复显示' : '暂停显示';
-  $('pause').title = paused ? '恢复实时显示' : '暂停画面，后台继续监测';
+  pauseLabel();
   $('pause-icon').setAttribute('d', paused ? 'M7 5l11 7L7 19Z' : 'M8 5v14M16 5v14');
   controls();
 };
@@ -157,9 +161,12 @@ function changeView(is3D) {
   $('trace').setAttribute('aria-pressed', !use3D);
   canvas.classList.toggle('flat', !use3D);
   canvas.tabIndex = use3D ? 0 : -1;
-  canvas.setAttribute('aria-label', use3D ? description : '近 30 秒的信号强度曲线，单位为 dBm。');
-  $('explanation').textContent = use3D ? distribution : '曲线显示每次测量的信号强度。数值越接近 0，信号越强。';
+  viewText();
   drawSignal();
+}
+function viewText() {
+  canvas.setAttribute('aria-label', t(use3D ? 'signal.aria.surface' : 'signal.aria.trace'));
+  $('explanation').textContent = t(use3D ? 'signal.explain.surface' : 'signal.explain.trace');
 }
 $('surface').onclick = () => changeView(true);
 $('trace').onclick = () => changeView(false);
@@ -195,6 +202,22 @@ canvas.onkeydown = event => {
     rotate(...delta[event.key]);
   }
 };
+
+// Redraw everything built here, including chart axis labels, with the last data.
+function relabel() {
+  pauseLabel();
+  viewText();
+  if (polled) {
+    render();
+  } else {
+    $('source').textContent = $('state').textContent = t('signal.source.connecting');
+    $('detail').textContent = $('empty').textContent = t('signal.empty');
+    $('limit').textContent = t('signal.activity.threshold');
+  }
+  if (failed) showError();
+}
+onLangChange(relabel);
+relabel();
 
 new ResizeObserver(draw).observe(canvas);
 poll();

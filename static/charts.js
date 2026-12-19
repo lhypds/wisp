@@ -1,3 +1,5 @@
+import {t} from './i18n.js';
+
 // Draw at the display's pixel density while keeping all coordinates in CSS pixels.
 const ink = '#111111', muted = '#666666', grid = '#dddddd', fine = '#eeeeee';
 const style = {
@@ -5,7 +7,7 @@ const style = {
   motion: {tone: ink, width: 2.5, dash: []},
   calibrating: {tone: muted, width: 1, dash: [4, 3]},
 };
-const elapsed = seconds => seconds ? `−${seconds} 秒` : '现在';
+const elapsed = seconds => seconds ? t('signal.axis.ago', {n: seconds}) : t('signal.axis.now');
 
 function prepare(canvas) {
   const w = canvas.clientWidth, h = canvas.clientHeight;

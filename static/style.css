@@ -10,7 +10,7 @@ section { display: flex; flex-direction: column; min-width: 0; gap: 10px; }
 .detector { grid-area: detector; justify-content: space-between; }
 .activity { grid-area: activity; }
 .events { grid-area: events; }
-p, .events .heading span, small, .legend, #rotation {
+p, .events .heading > span, small, .legend, #rotation {
   font-size: 12px; line-height: 1.6; color: var(--muted); font-weight: 400;
 }
 small { margin-left: 6px; white-space: nowrap; }
@@ -101,5 +101,5 @@ body[data-state="motion"] #state { background: var(--ink); color: white; padding
   .plot { min-height: 128px; }
 }
 @media (max-width: 420px) {
-  #rotation span { display: none; }
+  #rotation > span { display: none; }
 }

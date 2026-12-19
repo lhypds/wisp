@@ -20,6 +20,12 @@ ASSETS = {
     "/style.css": ("style.css", "text/css"),
     "/app.js": ("app.js", "text/javascript"),
     "/charts.js": ("charts.js", "text/javascript"),
+    "/i18n.js": ("i18n.js", "text/javascript"),
+    "/i18n/common.js": ("i18n/common.js", "text/javascript"),
+    "/i18n/room.js": ("i18n/room.js", "text/javascript"),
+    "/i18n/survey.js": ("i18n/survey.js", "text/javascript"),
+    "/i18n/signal.js": ("i18n/signal.js", "text/javascript"),
+    "/i18n/server.js": ("i18n/server.js", "text/javascript"),
 }
 
 
@@ -112,7 +118,7 @@ def make_server(port, snapshot, configure, room=None, preview=None):
                     else:
                         room.control(data)
                 except (ValueError, OSError) as exc:
-                    message = str(exc) if isinstance(exc, ValueError) else "无法保存，请检查文件权限。"
+                    message = str(exc) if isinstance(exc, ValueError) else "Cannot save. Check file permissions."
                     body = json.dumps({"error": message}).encode()
                     self.send_response(400 if isinstance(exc, ValueError) else 500)
                     self.send_header("Content-Type", "application/json")

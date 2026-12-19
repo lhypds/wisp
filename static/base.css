@@ -66,3 +66,17 @@ section { min-width: 0; padding: 16px; border: 1px solid var(--ink); background-
   .top nav a { flex: 1; min-height: 34px; padding-inline: 6px; }
   button, .btn { min-height: 32px; }
 }
+
+/* Language menu, top right of every page (see i18n.js). */
+.lang { position: relative; display: inline-flex; }
+.lang .lang-trigger, .lang .lang-option { min-width: 38px; padding-inline: 8px; font-family: var(--mono); font-size: 12px; }
+.lang-menu { display: none; position: absolute; top: 100%; right: 0; z-index: 20; flex-direction: column; margin-top: -1px; }
+.lang-menu .lang-option + .lang-option { margin-top: -1px; }
+.lang-option.active { color: white; background: var(--ink); }
+@media (hover: hover) {
+  .lang:hover .lang-trigger { color: white; background: var(--ink); }
+  .lang:hover .lang-menu { display: flex; }
+}
+.lang[data-open="true"] .lang-menu { display: flex; }
+/* After a pick the pointer is still over the menu; keep it shut until it re-enters the trigger. */
+.lang[data-dismissed="true"] .lang-menu { display: none; }

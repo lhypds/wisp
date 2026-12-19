@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#fafafa">
-  <title>Wisp · 路由器测绘</title>
+  <title data-i18n="survey.title">Wisp · Router survey</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/base.css">
   <link rel="stylesheet" href="/survey.css">
@@ -13,93 +13,93 @@
 <body>
   <header class="top">
     <a class="wordmark" href="/">Wisp</a>
-    <nav><a href="/signal">信号监测</a><a href="/">空间定位</a><a href="/survey" aria-current="page">路由器测绘</a></nav>
+    <nav data-i18n-attr="aria-label:nav.label"><a href="/signal" data-i18n="nav.signal">Signal monitor</a><a href="/" data-i18n="nav.room">Room map</a><a href="/survey" aria-current="page" data-i18n="nav.survey">Router survey</a></nav>
     <div class="tools">
-      <button id="help">怎么走</button>
-      <a class="btn" id="example" href="/survey?preview">查看示例</a>
-      <button id="end" hidden>结束测绘</button>
+      <button id="help" data-i18n="survey.help">How to walk</button>
+      <a class="btn" id="example" href="/survey?preview" data-i18n="common.preview">View example</a>
+      <button id="end" hidden data-i18n="survey.end">End survey</button>
     </div>
   </header>
   <p class="banner" id="banner" hidden></p>
   <p class="banner" id="warning" role="alert" hidden></p>
   <main>
     <section class="guide">
-      <div class="heading"><h2>测绘向导</h2><span id="phase"></span></div>
+      <div class="heading"><h2 data-i18n="survey.guideHeading">Survey guide</h2><span id="phase"></span></div>
       <div>
-        <h1 id="title" aria-live="polite">正在连接 Wisp</h1>
-        <p id="hint">请稍候，正在读取已保存的测点。</p>
+        <h1 id="title" aria-live="polite" data-i18n="survey.connectingTitle">Connecting to Wisp</h1>
+        <p id="hint" data-i18n="survey.connectingHint">Please wait while saved stations load.</p>
       </div>
       <div id="coords" hidden>
-        <label>Mac 的 X（米）<input id="x" type="number" step="0.1" min="-500" max="500" placeholder="向右为正"></label>
-        <label>Mac 的 Y（米）<input id="y" type="number" step="0.1" min="-500" max="500" placeholder="向下为正"></label>
+        <label><span data-i18n="survey.macX">Mac X (m)</span><input id="x" type="number" step="0.1" min="-500" max="500" placeholder="Right is positive" data-i18n-attr="placeholder:survey.xPlaceholder"></label>
+        <label><span data-i18n="survey.macY">Mac Y (m)</span><input id="y" type="number" step="0.1" min="-500" max="500" placeholder="Down is positive" data-i18n-attr="placeholder:survey.yPlaceholder"></label>
       </div>
-      <div id="bar" hidden><progress id="progress" max="4" value="0" aria-label="扫描进度"></progress><output id="amount"></output></div>
+      <div id="bar" hidden><progress id="progress" max="4" value="0" aria-label="Scan progress" data-i18n-attr="aria-label:survey.scanProgress"></progress><output id="amount"></output></div>
       <p id="notice" role="status" hidden></p>
-      <button class="primary" id="next" disabled>请稍候</button>
+      <button class="primary" id="next" disabled data-i18n="survey.pleaseWait">Please wait</button>
       <small id="note"></small>
     </section>
     <section class="map">
       <div class="heading">
-        <h2>测点地图 <small>俯视 · 米</small></h2>
+        <h2><span data-i18n="survey.mapHeading">Station map</span> <small data-i18n="survey.mapUnits">Top view · metres</small></h2>
         <div class="switch">
-          <button id="out" aria-label="缩小">−</button>
-          <button id="fit">显示全部</button>
-          <button id="in" aria-label="放大">＋</button>
+          <button id="out" aria-label="Zoom out" data-i18n-attr="aria-label:survey.zoomOut">−</button>
+          <button id="fit" data-i18n="survey.showAll">Show all</button>
+          <button id="in" aria-label="Zoom in" data-i18n-attr="aria-label:survey.zoomIn">＋</button>
         </div>
       </div>
-      <div class="stage"><canvas id="floor" aria-label="点击地图标记 Mac 的实际坐标，也可手动输入。拖动平移，滚轮缩放。"></canvas></div>
-      <div class="legend"><span>已测位置</span><span>路由器估计</span><span>参考范围</span><small>拖动平移 · 滚轮缩放</small></div>
+      <div class="stage"><canvas id="floor" aria-label="Click the map to mark the Mac's actual position, or enter it by hand. Drag to pan, scroll to zoom." data-i18n-attr="aria-label:survey.mapLabel"></canvas></div>
+      <div class="legend"><span data-i18n="survey.legendMeasured">Measured position</span><span data-i18n="survey.legendRouter">Router estimate</span><span data-i18n="survey.legendRange">Reference range</span><small data-i18n="survey.legendGesture">Drag to pan · Scroll to zoom</small></div>
     </section>
     <section class="stations">
-      <div class="heading"><h2>已存测点 <small id="total"></small></h2><button id="clear" hidden>清空测点</button></div>
-      <p id="empty">建议先走四个角，再走到中间。每站放稳 Mac，等采集完成再移动。</p>
+      <div class="heading"><h2><span data-i18n="survey.stationsHeading">Saved stations</span> <small id="total"></small></h2><button id="clear" hidden data-i18n="survey.clear">Clear stations</button></div>
+      <p id="empty" data-i18n="survey.emptyStations">Start with the four corners, then the middle. Set the Mac down steadily at each station and wait for the scan to finish before moving.</p>
       <div class="scroll" id="records" hidden>
         <table>
-          <thead><tr><th>测点</th><th>X / Y（米）</th><th id="column">信号</th><th></th></tr></thead>
+          <thead><tr><th data-i18n="survey.colStation">Station</th><th data-i18n="survey.colXY">X / Y (m)</th><th id="column">Signal</th><th></th></tr></thead>
           <tbody id="points"></tbody>
         </table>
       </div>
     </section>
     <section class="results">
-      <div class="heading"><h2>路由器位置 <small id="located"></small></h2><button id="targets" hidden>更换 Wi-Fi</button></div>
-      <p id="none">选择一个或多个固定 Wi-Fi 后，每站会同时记录它们的信号。无需知道路由器的发射功率。</p>
+      <div class="heading"><h2><span data-i18n="survey.resultsHeading">Router positions</span> <small id="located"></small></h2><button id="targets" hidden data-i18n="survey.changeWifi">Change Wi-Fi</button></div>
+      <p id="none" data-i18n="survey.noTargets">After you select one or more fixed Wi-Fi networks, each station records all of their signals. The router's transmit power is not needed.</p>
       <div class="scroll" id="readings" hidden>
         <table>
-          <thead><tr><th>选择</th><th>目标 Wi-Fi</th><th>有效测点</th><th>估计位置（米）</th><th>参考半径</th><th>建议</th></tr></thead>
+          <thead><tr><th data-i18n="survey.colSelect">Select</th><th data-i18n="survey.colTarget">Target Wi-Fi</th><th data-i18n="survey.colUsable">Usable stations</th><th data-i18n="survey.colEstimate">Estimated position (m)</th><th data-i18n="survey.colRadius">Reference radius</th><th data-i18n="survey.colAdvice">Advice</th></tr></thead>
           <tbody id="routers"></tbody>
         </table>
       </div>
-      <p id="uncertainty" hidden>点编号查看该路由器的各站读数。虚线圆显示近似解的分布范围，墙体和反射可能让真实位置偏到圆外。</p>
+      <p id="uncertainty" hidden data-i18n="survey.uncertainty">Click a number to see that router's readings at each station. The dashed circle shows how far comparable fits spread. Walls and reflections can put the real position outside it.</p>
     </section>
   </main>
-  <footer><span>只估计固定路由器的二维位置</span><span id="storage">测点和读数保存在本机</span></footer>
+  <footer><span data-i18n="survey.footerScope">Estimates only the 2D position of fixed routers</span><span id="storage">Stations and readings are stored on this computer</span></footer>
   <dialog id="selection" aria-labelledby="pick-title">
     <form id="selection-form">
-      <div class="heading"><h2 id="pick-title">选择要测绘的 Wi-Fi</h2><button type="button" class="close" aria-label="关闭">×</button></div>
-      <p>选 1 至 16 个固定信号。优先选经常可见的，每台路由器选一个标识。第一站保存后，目标列表会锁定。</p>
-      <input id="search" type="search" placeholder="搜索名称或 BSSID" aria-label="搜索 Wi-Fi">
+      <div class="heading"><h2 id="pick-title" data-i18n="survey.pickTitle">Choose Wi-Fi to survey</h2><button type="button" class="close" aria-label="Close" data-i18n-attr="aria-label:common.close">×</button></div>
+      <p data-i18n="survey.pickIntro">Choose 1 to 16 fixed signals. Prefer ones that are seen often, and pick one identifier per router. The target list locks once the first station is saved.</p>
+      <input id="search" type="search" placeholder="Search by name or BSSID" aria-label="Search Wi-Fi" data-i18n-attr="placeholder:survey.searchPlaceholder;aria-label:survey.searchLabel">
       <div id="list"></div>
       <p id="pick-error" role="alert" hidden></p>
-      <div class="actions"><span id="count"></span><button type="button" class="close">取消</button><button class="primary" id="save">保存选择</button></div>
+      <div class="actions"><span id="count"></span><button type="button" class="close" data-i18n="common.cancel">Cancel</button><button class="primary" id="save" data-i18n="survey.saveSelection">Save selection</button></div>
     </form>
   </dialog>
   <dialog id="instructions" aria-labelledby="walk-title">
     <div class="sheet">
-      <div class="heading"><h2 id="walk-title">带着 Mac 怎么走</h2><button class="close" aria-label="关闭">×</button></div>
-      <svg viewBox="0 0 360 180" role="img" aria-label="示例路线，从左上角开始，依次测量四个角和中心">
+      <div class="heading"><h2 id="walk-title" data-i18n="survey.walkTitle">How to walk with the Mac</h2><button class="close" aria-label="Close" data-i18n-attr="aria-label:common.close">×</button></div>
+      <svg viewBox="0 0 360 180" role="img" aria-label="Example route: start at the upper left, then measure the four corners and the centre" data-i18n-attr="aria-label:survey.walkFigure">
         <path d="M65 34H295V146H65V34" stroke-dasharray="3 4" stroke="#aaa"/>
         <path d="M65 34H295V146H65L180 90M173 30l6 4-6 4m118 48 4 6 4-6M183 142l-6 4 6 4m-61-19 5-10-11-1"/>
         <g fill="#111" stroke="none"><circle cx="65" cy="34" r="5"/><circle cx="295" cy="34" r="5"/><circle cx="295" cy="146" r="5"/><circle cx="65" cy="146" r="5"/><circle cx="180" cy="90" r="5"/></g>
         <g fill="#111" stroke="none" text-anchor="middle"><text x="65" y="20">P1 (0, 0)</text><text x="295" y="20">P2 (6, 0)</text><text x="295" y="168">P3 (6, 4)</text><text x="65" y="168">P4 (0, 4)</text><text x="180" y="77">P5 (3, 2)</text></g>
       </svg>
-      <p>上图是假设跨度为 6 × 4 米的例子。请填你实际量到的位置，无需设置房间边界。</p>
+      <p data-i18n="survey.walkExample">The figure assumes a 6 × 4 metre span. Enter the positions you actually measure; no room boundary is needed.</p>
       <ol>
-        <li>选一处作为原点 (0, 0)，定好朝向。按俯视图计算，向右是 X 正方向，向下是 Y 正方向。每次都相对同一个原点。</li>
-        <li>在每站放稳 Mac，保持高度、朝向和屏幕开合角度一致。点地图或填坐标，采集完成后再移动。</li>
-        <li>先测四角和中心，尽量相隔 2 米以上。信号变化小或结果不确定时，沿不同方向再加几个点。</li>
-        <li>把 Mac 放回原位，点「结束测绘」恢复固定监测。请勿将测绘期间的移动当作人员定位样本。</li>
+        <li data-i18n="survey.walkStep1">Pick a spot as the origin (0, 0) and fix the orientation. In top view, X increases to the right and Y increases downward. Always measure from the same origin.</li>
+        <li data-i18n="survey.walkStep2">Set the Mac down steadily at each station, keeping its height, orientation and lid angle the same. Click the map or enter coordinates, and move only after the scan finishes.</li>
+        <li data-i18n="survey.walkStep3">Measure the four corners and the centre first, at least 2 metres apart if possible. If the signal barely changes or the result is uncertain, add a few points in different directions.</li>
+        <li data-i18n="survey.walkStep4">Put the Mac back in its original position and click "End survey" to resume fixed monitoring. Do not use movements made during the survey as person-location samples.</li>
       </ol>
-      <div class="actions"><button class="primary close">知道了</button></div>
+      <div class="actions"><button class="primary close" data-i18n="common.gotIt">Got it</button></div>
     </div>
   </dialog>
 </body>

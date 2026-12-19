@@ -188,7 +188,7 @@ class SurveyTests(unittest.TestCase):
             self.now += TIMEOUT
             state = self.feed(duration=0.2)
         self.assertIsNone(state["recording"])
-        self.assertIn("超时", state["notice"])
+        self.assertIn("timed out", state["notice"])
         self.assertEqual(load(self.file)[1], [])
 
     def test_each_target_needs_enough_readings_at_the_same_station(self):

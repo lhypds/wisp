@@ -1,3 +1,4 @@
+import {t, lang, onLangChange, serverText} from './i18n.js';
 import {RoomMap} from './room-map.js';
 import {cells, nextTarget, progress} from './guide.mjs';
 
@@ -22,6 +23,12 @@ function message(node, text) {
   if (node.textContent !== (text || '')) node.textContent = text || '';
 }
 
+// Errors are kept untranslated, as {key} for page text or {server} for server
+// messages, so a language switch can show them again in the new language.
+const errorText = error => !error ? '' : error.key ? t(error.key) : serverText(error.server);
+const zoneName = id => id === 'empty' ? t('room.emptyRoom') : t('room.zone', {zone: id});
+const zoneTitle = id => id === 'empty' ? t('room.emptyRoomTitle') : t('room.zoneTitle', {zone: id});
+
 function select(id) {
   if (!state || state.capture || state.surveying || pending || preview) return;
   if (!state.trained.includes('empty') && id !== 'empty') return;
@@ -33,37 +40,38 @@ function select(id) {
 function quality(issue) {
   if (!issue) return '';
   if (issue.reason === 'overlap')
-    return `各区只有 ${issue.count} 个共同稳定信号，需要 ${issue.required} 个。请检查已选 Wi-Fi，换掉不稳定的信号后重新采集。`;
-  const names = issue.pair.map(id => id === 'empty' ? '空房' : id + ' 区');
-  return `${names.join(' 与 ')} 的信号过于相似。请重新采集，或尝试更大的分区。`;
+    return t('room.quality.overlap', {count: issue.count, required: issue.required});
+  return t('room.quality.similar', {names: issue.pair.map(zoneName).join(t('room.and'))});
 }
 
 function result(guide) {
   const {error, running, capture, fix, age, required} = state;
-  if (!connected) return ['服务离线', '正在重新连接 Wisp…'];
-  if (state.surveying) return ['定位已暂停', '移动 Mac 期间不会推断人员位置。'];
-  if (error) return ['扫描已停止', '请根据提示检查系统设置。'];
-  if (!running) return ['等待扫描', '开始扫描后会显示可用信号和更新间隔。'];
-  if (capture) return ['采集中', '本轮结束后会自动保存记录。'];
-  if (fix.state === 'stale') return ['等待更新', '上次扫描已超过 15 秒，位置已隐藏。'];
-  if (age == null) return ['正在扫描', '等待第一次扫描结果。'];
-  if (guide.step === 1) return ['尚未设置', '空间定位需要至少 3 个不同接入点的信号。'];
-  if (guide.available < required) return ['信号不足', `已选 Wi-Fi 中需要至少 ${required} 个可用。`];
-  if (guide.step === 2) return ['等待空房记录', '采集无人时的信号，作为判断各区的基准。'];
-  if (guide.step === 3) return ['等待分区记录', `空房已采集。再采集 ${2 - guide.count} 个不同分区即可自动定位。`];
-  return {
-    located: [fix.zone + ' 区', `${fix.support} 个信号参与匹配。黑色区域为当前估计位置。`],
-    uncertain: ['尚未确定', '需要连续多次匹配。分区信号相近时，位置会暂时隐藏。'],
-    insufficient: ['信号不足', '各区共同可用的信号过少。'],
-    empty: ['接近空房', '当前信号与空房记录最相似。'],
-  }[fix.state] || ['分析中', '等待下一次完整扫描。'];
+  const pair = name => [t(`room.result.${name}`), t(`room.result.${name}Detail`)];
+  if (!connected) return pair('offline');
+  if (state.surveying) return pair('surveying');
+  if (error) return pair('error');
+  if (!running) return pair('idle');
+  if (capture) return pair('capture');
+  if (fix.state === 'stale') return pair('stale');
+  if (age == null) return pair('scanning');
+  if (guide.step === 1) return pair('unset');
+  if (guide.available < required) return [t('room.result.weak'), t('room.result.weakDetail', {required})];
+  if (guide.step === 2) return pair('needEmpty');
+  if (guide.step === 3) return [t('room.result.needZones'), t('room.result.needZonesDetail', {n: 2 - guide.count})];
+  switch (fix.state) {
+    case 'located': return [zoneTitle(fix.zone), t('room.result.locatedDetail', {n: fix.support})];
+    case 'uncertain': return pair('uncertain');
+    case 'insufficient': return [t('room.result.weak'), t('room.result.insufficientDetail')];
+    case 'empty': return pair('empty');
+    default: return pair('analyzing');
+  }
 }
 
 function guideView(guide, blocked) {
   const {room, trained, capture, repeated, fix} = state;
   const zones = cells(room);
-  $('guide-title').textContent = preview ? '定位示例' : '定位向导';
-  $('trained-count').textContent = `已采集 ${guide.count} / ${zones.length} 区`;
+  $('guide-title').textContent = t(preview ? 'room.guideTitlePreview' : 'room.guideTitle');
+  $('trained-count').textContent = t('room.trainedCount', {count: guide.count, total: zones.length});
   Array.from($('steps').children).forEach((li, i) => {
     const done = i + 1 < guide.step;
     li.classList.toggle('done', done);
@@ -72,10 +80,9 @@ function guideView(guide, blocked) {
     li.firstElementChild.textContent = done ? '✓' : i + 1;
   });
   action = guide.action;
-  const title = preview ? '模拟定位已开启' : guide.title;
-  message($('task'), connected ? title : '正在重新连接');
-  $('hint').textContent = !connected ? '已暂停显示定位结果，恢复连接后会自动更新。' :
-    preview ? '示例使用模拟信号。地图斜纹表示采集过的分区，黑色块表示当前匹配的分区。' : guide.hint;
+  const title = preview ? t('room.previewOn') : guide.title;
+  message($('task'), connected ? title : t('room.reconnecting'));
+  $('hint').textContent = !connected ? t('room.offlineHint') : preview ? t('room.previewHint') : guide.hint;
   $('next').hidden = preview || !action;
   $('next').disabled = blocked;
   $('next').textContent = guide.label;
@@ -84,15 +91,14 @@ function guideView(guide, blocked) {
   if (capture) {
     $('progress').max = capture.target;
     $('progress').value = capture.count;
-    $('amount').textContent = `${capture.count} / ${capture.target} 次`;
+    $('amount').textContent = t('room.scanCount', {count: capture.count, target: capture.target});
   }
-  message($('delay'), !capture ? '' : repeated ? '已跳过重复读数，请等待下一轮扫描。' :
-    ['insufficient', 'stale'].includes(fix.state) ? '信号不足，正在等待下一轮有效扫描。' : '');
-  const key = [room.cols, room.rows, ...trained].join();
+  message($('delay'), !capture ? '' : repeated ? t('room.repeated') :
+    ['insufficient', 'stale'].includes(fix.state) ? t('room.waitingScan') : '');
+  const key = [lang, room.cols, room.rows, ...trained].join();
   if ($('zone').dataset.key !== key) {
-    const options = [new Option('选择分区…', ''), ...['empty', ...zones].map(id => {
-      const label = id === 'empty' ? '空房' : id + ' 区';
-      return new Option(label + (trained.includes(id) ? '  ✓' : ''), id);
+    const options = [new Option(t('room.chooseZone'), ''), ...['empty', ...zones].map(id => {
+      return new Option(zoneTitle(id) + (trained.includes(id) ? '  ✓' : ''), id);
     })];
     options[0].disabled = guide.step < 4;
     $('zone').replaceChildren(...options);
@@ -108,7 +114,7 @@ function guideView(guide, blocked) {
 function render() {
   const {room, trained, running, capture, networks, period, age, demo, fix} = state;
   const signals = new Map(networks.map(n => [n.id, n]));
-  const guide = progress(state, selected);
+  const guide = progress(state, selected, t);
   const blocked = !connected || pending || preview || state.surveying;
   $('moving').hidden = !state.surveying;
   guideView(guide, blocked);
@@ -116,29 +122,28 @@ function render() {
   message($('location'), title);
   $('detail').textContent = detail;
   $('location').parentElement.classList.toggle('match', connected && fix.state === 'located');
-  $('preview').textContent = preview ? '返回实时页面' : '查看示例';
+  $('preview').textContent = t(preview ? 'room.backLive' : 'common.preview');
   $('preview').href = preview ? '/' : '/?preview';
   $('preview').hidden = demo && !preview;
-  message($('banner'), preview ? '模拟预览 · 示例信号与真实扫描相互独立，预览不会更改你的设置。' :
-    demo ? '演示模式 · 使用模拟信号，设置仅保留到演示结束。' : '');
-  const reason = state.error?.startsWith('Allow Wisp Scanner') ?
-    '请在 macOS 系统设置 → 隐私与安全性 → 定位服务中允许 Wisp Scanner，然后重新开始扫描。' : state.error;
-  message($('warning'), connected ? reason || controlError : '连接中断，正在重试。');
+  message($('banner'), preview ? t('room.bannerPreview') : demo ? t('room.bannerDemo') : '');
+  const reason = state.error?.startsWith('Allow Wisp Scanner') ? t('room.allowScanner') : serverText(state.error);
+  message($('warning'), connected ? reason || errorText(controlError) : t('room.offlineRetry'));
   message($('quality'), quality(state.issue));
   $('stop').hidden = preview || !running || state.surveying;
   $('stop').disabled = blocked;
-  $('scanner').textContent = !connected ? '离线' : state.surveying ? '测绘中' : demo ? '模拟信号' : running ? '扫描中' : '未扫描';
+  $('scanner').textContent = t('room.badge.' + (!connected ? 'offline' : state.surveying ? 'surveying' :
+    demo ? 'demo' : running ? 'scanning' : 'idle'));
   $('scanner').classList.toggle('active', connected && running);
-  $('size').textContent = `${room.width} × ${room.depth} m · ${room.cols} 列 ${room.rows} 行`;
-  const movement = $('flat').getAttribute('aria-pressed') === 'true' ? '' : '拖动旋转';
-  const click = preview ? '' : trained.includes('empty') ? '点击分区选择采集目标' : '采集空房后可选分区';
+  $('size').textContent = t('room.size', {width: room.width, depth: room.depth, cols: room.cols, rows: room.rows});
+  const movement = $('flat').getAttribute('aria-pressed') === 'true' ? '' : t('room.gesture.rotate');
+  const click = preview ? '' : t(trained.includes('empty') ? 'room.gesture.pick' : 'room.gesture.afterEmpty');
   $('gesture').textContent = [movement, click].filter(Boolean).join(' · ');
   $('found').textContent = connected && age != null && fix.state !== 'stale' ? networks.length : '—';
   $('usable').textContent = connected ? `${guide.available}/${room.aps.length}` : '—';
   $('period').textContent = connected && period != null ? period.toFixed(1) + ' s' : '—';
   $('stamp').textContent = connected && age != null ?
-    (state.repeated ? '已跳过重复读数 · ' : '') + `${Math.floor(age)} 秒前更新` : '';
-  $('selected-count').textContent = `${room.aps.length} 个`;
+    (state.repeated ? t('room.skipped') : '') + t('room.updated', {n: Math.floor(age)}) : '';
+  $('selected-count').textContent = t('room.selectedCount', {n: room.aps.length});
   $('settings').hidden = $('choose').hidden = preview;
   $('settings').disabled = blocked || !!capture;
   $('choose').disabled = blocked || !!capture || !(networks.length || room.aps.length);
@@ -146,8 +151,8 @@ function render() {
   const outside = room.aps.some(({x,y,z}) =>
     x < 0 || x > room.width || y < 0 || y > room.depth || z < 0 || z > 6);
   message($('map-note'), [
-    missing ? `${missing} 个未填坐标的信号仍参与匹配，地图上只标出已知位置。` : '',
-    outside ? '箭头表示房间外的接入点方向。' : '',
+    missing ? t('room.missingCoords', {n: missing}) : '',
+    outside ? t('room.outsideArrows') : '',
   ].filter(Boolean).join(' '));
   map.update({room, trained, selected: preview ? null : selected, scores: connected ? fix.scores : {},
     zone: connected ? fix.zone : null,
@@ -160,10 +165,9 @@ function renderTable(room, signals) {
   $('empty-networks').hidden = !empty;
   $('signals').hidden = empty;
   $('empty-networks').firstElementChild.textContent = signals.size ?
-    `附近发现 ${signals.size} 个信号。点击「选择 Wi-Fi」，每台路由器只选一个稳定信号。` :
-    '扫描后可在这里管理已选的 Wi-Fi。无需连接其他路由器或输入密码。';
+    t('room.foundNearby', {n: signals.size}) : t('room.manageHint');
   const body = $('signals').tBodies[0];
-  const key = JSON.stringify([room.aps, room.aps.map(a => signals.get(a.id)), connected]);
+  const key = JSON.stringify([lang, room.aps, room.aps.map(a => signals.get(a.id)), connected]);
   if (key === tableKey) return;
   tableKey = key;
   body.replaceChildren(...room.aps.map(({id, x, y, z}, i) => {
@@ -171,7 +175,7 @@ function renderTable(room, signals) {
     const row = element('tr');
     const name = element('td', ap?.name || '—');
     name.append(element('small', id));
-    const power = element('td', ap ? ` ${ap.rssi} dBm` : '未收到');
+    const power = element('td', ap ? ` ${ap.rssi} dBm` : t('room.notReceived'));
     if (ap) {
       const bar = element('meter');
       bar.min = -100;
@@ -181,7 +185,7 @@ function renderTable(room, signals) {
     }
     row.append(element('td', String(i+1).padStart(2, '0')), name,
       element('td', ap ? `${ap.seen} / ${ap.total}` : '—'), power, element('td', ap?.channel || '—'),
-      element('td', x == null ? '未填写' : `${x} / ${y} / ${z}`));
+      element('td', x == null ? t('room.notSet') : `${x} / ${y} / ${z}`));
     return row;
   }));
 }
@@ -205,7 +209,7 @@ async function refresh() {
     connected = false;
   }
   if (state) render();
-  else message($('warning'), '正在重新连接 Wisp…');
+  else message($('warning'), t('room.reconnectingWisp'));
 }
 
 async function send(command) {
@@ -220,10 +224,13 @@ async function send(command) {
       method: 'POST', headers: {'Content-Type': 'application/json', 'X-Wisp': '1'},
       body: JSON.stringify(command), signal: AbortSignal.timeout(4000),
     });
-    if (!response.ok) error = (await response.json()).error || '无法更新设置。';
-  } catch { error = '无法更新设置，请检查本机服务。'; }
+    if (!response.ok) {
+      const server = (await response.json()).error;
+      error = server ? {server} : {key: 'room.updateFailed'};
+    }
+  } catch { error = {key: 'room.serviceFailed'}; }
   const formError = document.querySelector('dialog[open] .form-error');
-  if (error && formError) message(formError, error);
+  if (error && formError) message(formError, errorText(error));
   else controlError = error;
   pending = false;
   await refresh();
@@ -232,7 +239,7 @@ async function send(command) {
 
 $('help').onclick = () => $('instructions').showModal();
 $('stop').onclick = () => {
-  if (!state.capture || confirm('停止扫描会取消本次采集，确定停止？')) send({action: 'stop'});
+  if (!state.capture || confirm(t('room.confirmStop'))) send({action: 'stop'});
 };
 $('next').onclick = () => {
   if (action === 'choose') return choose();
@@ -241,7 +248,7 @@ $('next').onclick = () => {
 };
 $('zone').onchange = e => select(e.target.value || null);
 $('forget').onclick = () => {
-  if (confirm('确定删除所选记录？删除后需要重新采集。')) send({action: 'forget', zone: selected});
+  if (confirm(t('room.confirmForget'))) send({action: 'forget', zone: selected});
 };
 $('reset').onclick = () => map.reset();
 for (const id of ['perspective', 'flat']) $(id).onclick = () => {
@@ -258,7 +265,7 @@ async function saveLayout(dialog) {
   const ids = list => list.map(ap => ap.id).sort().join();
   const clear = state.trained.length > 0 &&
     (ids(aps) !== ids(next) || JSON.stringify(room) !== JSON.stringify(layout));
-  if (clear && !confirm('更换 Wi-Fi 或修改房间设置会清除已有采集记录，需要重新采集。确定保存？')) return;
+  if (clear && !confirm(t('room.confirmClear'))) return;
   if (await send({action: 'layout', room: draft, clear})) dialog.close();
 }
 
@@ -283,7 +290,7 @@ $('layout').querySelector('form').onsubmit = event => {
 
 function updateCount() {
   const count = options.querySelectorAll('input:checked').length;
-  $('count').textContent = `已选 ${count} 个` + (count < 3 ? `，还需 ${3 - count} 个` : '');
+  $('count').textContent = t('room.chosenCount', {count}) + (count < 3 ? t('room.chosenNeed', {n: 3 - count}) : '');
 }
 
 function option(ap, saved) {
@@ -293,14 +300,16 @@ function option(ap, saved) {
   box.type = 'checkbox';
   box.value = ap.id;
   box.checked = !!saved;
-  const details = element('span', ap.name || '未知网络');
+  const details = element('span', ap.name || t('room.unknownNetwork'));
   details.append(element('small', ap.id));
   details.append(element('small', ap.rssi ?
-    `${ap.rssi} dBm · CH ${ap.channel || '—'} · 近期可见 ${ap.seen}/${ap.total} 次` : '未收到'));
+    t('room.apDetail', {rssi: ap.rssi, channel: ap.channel || '—', seen: ap.seen, total: ap.total}) :
+    t('room.notReceived')));
   label.append(box, details);
   const placement = element('details');
   placement.hidden = !saved;
-  placement.append(element('summary', saved?.x == null ? '填写坐标（选填）' : `坐标　${saved.x} / ${saved.y} / ${saved.z} m`));
+  placement.append(element('summary', saved?.x == null ? t('room.addCoords') :
+    t('room.coords', {x: saved.x, y: saved.y, z: saved.z})));
   const coords = element('div', null, 'fields coords');
   for (const axis of ['x','y','z']) {
     const field = element('label', axis.toUpperCase());
@@ -327,15 +336,33 @@ function option(ap, saved) {
 
 function choose() {
   edit($('selection'));
-  $('bounds').textContent = '每台路由器选一个信号，优先选近期经常可见的。坐标只用于在地图上标记路由器，可稍后补填。以房间左上角为原点，X 向右、Y 向下、Z 向上，单位为米。';
   $('filter').value = '';
   $('no-match').hidden = true;
-  const entries = new Map(draft.aps.map(a => [a.id, a]));
+  fillOptions(draft.aps);
+  $('options').scrollTop = 0;
+}
+
+function fillOptions(saved) {
+  $('bounds').textContent = t('room.boundsHint');
+  const entries = new Map(saved.map(a => [a.id, a]));
   for (const ap of [...state.networks].sort((a, b) => b.seen - a.seen)) entries.set(ap.id, ap);
   $('options').replaceChildren(...Array.from(entries.values(),
-    ap => option(ap, draft.aps.find(a => a.id === ap.id))));
+    ap => option(ap, saved.find(a => a.id === ap.id))));
   updateCount();
-  $('options').scrollTop = 0;
+}
+
+// Rebuild the open Wi-Fi list in the new language, keeping ticks and typed coordinates.
+function relabelOptions() {
+  const saved = Array.from(options.querySelectorAll('input:checked'), box => {
+    const point = {id: box.value};
+    for (const input of box.closest('.choice').querySelectorAll('input[type=number]'))
+      point[input.name] = input.value === '' ? undefined : input.valueAsNumber;
+    return point;
+  });
+  const top = $('options').scrollTop;
+  fillOptions(saved);
+  $('filter').dispatchEvent(new Event('input'));
+  $('options').scrollTop = top;
 }
 $('choose').onclick = choose;
 $('filter').oninput = event => {
@@ -360,7 +387,7 @@ options.onsubmit = event => {
       if (missing) {
         row.querySelector('details').open = true;
         missing.focus();
-        return message(options.querySelector('.form-error'), '请填全 X、Y、Z，或留空这三个坐标。');
+        return message(options.querySelector('.form-error'), t('room.coordsIncomplete'));
       }
       for (const field of fields) point[field.name] = field.valueAsNumber;
     }
@@ -369,6 +396,11 @@ options.onsubmit = event => {
   draft.aps = aps;
   saveLayout($('selection'));
 };
+
+onLangChange(() => {
+  if (state) render();
+  if ($('selection').open) relabelOptions();
+});
 
 async function poll() {
   if (!pending && !document.hidden) await refresh();

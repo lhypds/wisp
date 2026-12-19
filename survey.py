@@ -20,16 +20,16 @@ def check_targets(ids):
     if (not isinstance(ids, list) or not 1 <= len(ids) <= MAX_TARGETS
             or not all(isinstance(key, str) and re.fullmatch(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", key)
                        for key in ids) or len(set(ids)) != len(ids)):
-        raise ValueError(f"请选择 1 至 {MAX_TARGETS} 个不同的 Wi-Fi 标识。")
+        raise ValueError(f"Select 1 to {MAX_TARGETS} different Wi-Fi IDs.")
 
 
 def check_location(x, y, points):
     if not all(type(v) in (float, int) and -500 <= v <= 500 for v in (x, y)):
-        raise ValueError("请按米填写 X 和 Y，范围为 −500 到 500。")
+        raise ValueError("Enter X and Y in metres, between −500 and 500.")
     if len(points) >= MAX_POINTS:
-        raise ValueError(f"最多保留 {MAX_POINTS} 个测点。请先移除不需要的点。")
+        raise ValueError(f"Keep at most {MAX_POINTS} stations. Remove stations you no longer need first.")
     if any(math.hypot(x - p["x"], y - p["y"]) < MIN_SPACING for p in points):
-        raise ValueError("离已有测点太近。请换个位置，建议相隔 2 米以上。")
+        raise ValueError("Too close to an existing station. Choose another spot, ideally at least 2 m away.")
 
 
 def load(path):
@@ -81,7 +81,7 @@ class Survey:
             try:
                 self.targets, self.points = load(path)
             except (OSError, ValueError, TypeError, KeyError, RecursionError):
-                self.error = "无法读取 .wisp-survey.json，已保护原文件。请备份并检查文件后重启。"
+                self.error = "Cannot read .wisp-survey.json. The original file was left untouched. Back it up, check it, then restart."
         self.estimates = fit(self.targets, self.points)
 
     def _commit(self, targets, points):
@@ -93,37 +93,37 @@ class Survey:
     def control(self, command, now, seen):
         if command == {"action": "cancel"}:
             self.recording = None
-            self.notice = "已取消本次采集，之前的测点已保留。"
+            self.notice = "Capture cancelled. Earlier stations were kept."
             return
         if self.recording:
-            raise ValueError("请先等待当前测点完成，或取消本次采集。")
+            raise ValueError("Wait for the current station to finish, or cancel this capture first.")
         action = command.get("action")
         if action == "targets" and set(command) == {"action", "ids"}:
             targets = command["ids"]
             check_targets(targets)
             if self.points:
-                raise ValueError("已有测点，请先清空测点再更换路由器。")
+                raise ValueError("Stations already exist. Clear them before changing routers.")
             if not set(targets) <= set(seen) | set(self.targets):
-                raise ValueError("请选择本次扫描发现的 Wi-Fi。")
+                raise ValueError("Select Wi-Fi found in this scan.")
             self._commit(targets, [])
         elif action == "measure" and set(command) == {"action", "x", "y"}:
             if not self.targets:
-                raise ValueError("请先选择至少一个固定的 Wi-Fi。")
+                raise ValueError("Select at least one fixed Wi-Fi first.")
             x, y = command["x"], command["y"]
             check_location(x, y, self.points)
             self.recording = dict(x=x, y=y, start=now, scans=[])
         elif action == "remove" and set(command) == {"action", "x", "y"}:
             if not all(type(command[k]) in (int, float) for k in ("x", "y")):
-                raise ValueError("无效的测点坐标。")
+                raise ValueError("Invalid station coordinates.")
             points = [p for p in self.points if (p["x"], p["y"]) != (command["x"], command["y"])]
             if len(points) == len(self.points):
-                raise ValueError("测点已经不存在。")
+                raise ValueError("That station no longer exists.")
             self._commit(self.targets, points)
         elif (action == "clear" and set(command) == {"action", "confirm"}
               and command["confirm"] is True and self.targets):
             self._commit(self.targets, [])
         else:
-            raise ValueError("无效的测绘操作。")
+            raise ValueError("Invalid survey action.")
         self.notice = None
 
     def accept(self, frame, start, now):
@@ -132,7 +132,7 @@ class Survey:
             return
         if now - pending["start"] > TIMEOUT:
             self.recording = None
-            self.notice = "采集超时，该点未保存。请检查所选信号后重试。"
+            self.notice = "Capture timed out and the station was not saved. Check the selected signals and retry."
             return
         if frame is None:
             return
@@ -147,11 +147,11 @@ class Survey:
             if len(values) >= MIN_READINGS:
                 readings[key] = values
         if not readings:
-            self.notice = "没有路由器达到 3 次有效读数，该点未保存。请在信号稳定处重试。"
+            self.notice = "No router reached 3 valid readings, so the station was not saved. Retry where the signal is steady."
             return
         point = dict(x=pending["x"], y=pending["y"], readings=readings)
         self._commit(self.targets, [*self.points, point])
-        self.notice = f"P{len(self.points)} 已保存，{len(readings)}/{len(self.targets)} 个目标有足够读数。"
+        self.notice = f"P{len(self.points)} saved. {len(readings)}/{len(self.targets)} targets have enough readings."
 
     def snapshot(self):
         recording = None

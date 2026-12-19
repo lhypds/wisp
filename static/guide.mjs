@@ -11,7 +11,9 @@ export function nextTarget(state) {
   return cells(state.room).find(z => !state.trained.includes(z)) ?? null;
 }
 
-export function progress(state, selected) {
+// t translates a key with {name} parameters. The page passes i18n.js's t;
+// tests pass a translator built from the English dictionary.
+export function progress(state, selected, t = key => key) {
   const {room, trained, running, networks, capture, required, fix, delay, frames} = state;
   const visible = new Set(networks.map(n => n.id));
   const available = room.aps.filter(ap => visible.has(ap.id)).length;
@@ -20,46 +22,46 @@ export function progress(state, selected) {
   const step = room.aps.length < 3 ? 1 : !baseline ? 2 : count < 2 ? 3 : 4;
   const describe = (title, hint, action = '', label = '') =>
     ({step, available, count, title, hint, action, label});
-  if (state.surveying) return describe('正在测绘路由器', '将 Mac 放回固定位置后，结束测绘即可继续。已采集的记录保持不变。');
+  if (state.surveying) return describe(t('guide.surveying'), t('guide.surveyingHint'));
   if (capture) {
-    const target = capture.zone === 'empty' ? '空房' : capture.zone + ' 区';
-    const hint = capture.zone === 'empty' ? '请离开房间，采集结束前保持空房。' :
-      `请到 ${target}，在区内轻微走动，直到采集完成。`;
-    return describe(capture.wait ? `${capture.wait} 秒后开始采集` : `正在采集${target}`, hint, 'cancel', '取消采集');
+    const empty = capture.zone === 'empty';
+    const target = empty ? t('room.emptyRoom') : t('room.zone', {zone: capture.zone});
+    const hint = empty ? t('guide.leaveHint') : t('guide.zoneHint', {target});
+    return describe(capture.wait ? t('guide.captureIn', {n: capture.wait}) : t('guide.capturing', {target}),
+      hint, 'cancel', t('guide.cancel'));
   }
   if (!running)
-    return describe(state.error ? '扫描已停止' : '扫描附近的 Wi-Fi',
-      room.aps.length ? '已保存你的设置。开始扫描后，按提示继续。' :
-        '固定好 Mac。定位需要至少 3 台不同位置的路由器，无需连接它们或输入密码。', 'start', '开始扫描');
+    return describe(state.error ? t('guide.stopped') : t('guide.scanNearby'),
+      room.aps.length ? t('guide.savedHint') : t('guide.firstHint'), 'start', t('guide.start'));
   if (state.age == null)
-    return describe('正在扫描附近的 Wi-Fi', '首次扫描可能需要几秒。若系统询问，请允许 Wisp Scanner 使用定位服务。');
+    return describe(t('guide.scanning'), t('guide.scanningHint'));
   if (fix.state === 'stale')
-    return describe('等待新的扫描结果', '超过 15 秒没有新数据。已暂停定位，保留已采集的记录。');
+    return describe(t('guide.stale'), t('guide.staleHint'));
   if (room.aps.length < 3) {
     const needed = 3 - room.aps.length;
     if (networks.length === 0)
-      return describe('还没有发现 Wi-Fi', '请确认 Wi-Fi 已打开。扫描会自动重试。');
-    return describe(needed === 3 ? '选择至少 3 个 Wi-Fi' : `再选 ${needed} 个 Wi-Fi`,
-      '优先选位置不同、经常能扫到的路由器。每台只选一个信号，坐标可以稍后填。', 'choose', '选择 Wi-Fi');
+      return describe(t('guide.noWifi'), t('guide.noWifiHint'));
+    return describe(needed === 3 ? t('guide.chooseThree') : t('guide.chooseMore', {n: needed}),
+      t('guide.chooseHint'), 'choose', t('guide.choose'));
   }
   if (available < required)
-    return describe('可用信号不足', `已选 ${room.aps.length} 个信号，本轮可用 ${available} 个，需要至少 ${required} 个。可等待下一次扫描，或更换不稳定的信号。`,
-      'choose', '检查已选 Wi-Fi');
+    return describe(t('guide.lowSignals'),
+      t('guide.lowSignalsHint', {selected: room.aps.length, available, required}),
+      'choose', t('guide.check'));
   if (!baseline || selected === 'empty') {
-    return describe(baseline ? '重新采集空房' : '采集空房信号',
-      `先确认房间大小和 Mac 位置。点击后请在 ${delay} 秒内离开房间，等待 ${frames} 次有效扫描完成。`,
-      'capture', baseline ? '重新采集空房' : '开始采集空房');
+    return describe(baseline ? t('guide.rerecordEmpty') : t('guide.recordEmpty'),
+      t('guide.emptyHint', {delay, frames}),
+      'capture', baseline ? t('guide.rerecordEmpty') : t('guide.startEmpty'));
   }
   if (selected && trained.includes(selected))
-    return describe(`${selected} 区已采集`, `重新采集将替换该区的记录。点击后请在 ${delay} 秒内进入 ${selected} 区，等待 ${frames} 次有效扫描完成。`,
-      'capture', `重新采集 ${selected} 区`);
+    return describe(t('guide.zoneDone', {zone: selected}), t('guide.zoneDoneHint', {zone: selected, delay, frames}),
+      'capture', t('guide.rerecordZone', {zone: selected}));
   if (step === 4 && !selected)
-    return describe('定位已开启', count === room.cols * room.rows ?
-      '所有分区均已采集。保持 Mac 不动，查看地图上的估计位置。' :
-      '保持 Mac 不动。选中地图上的其他分区，继续采集以扩大覆盖范围。');
+    return describe(t('guide.located'),
+      count === room.cols * room.rows ? t('guide.allDone') : t('guide.moreZones'));
   const target = selected || nextTarget(state);
   const column = target.charCodeAt(0) - 64;
-  return describe(step === 4 ? `补充采集 ${target} 区` : `采集第 ${count + 1} 个分区`,
-    `${target} 在俯视图第 ${target.slice(1)} 行、第 ${column} 列。点击后请在 ${delay} 秒内走到该区，在区内轻微走动，等待 ${frames} 次有效扫描完成。`,
-    'capture', `开始采集 ${target} 区`);
+  return describe(step === 4 ? t('guide.extraZone', {zone: target}) : t('guide.nthZone', {n: count + 1}),
+    t('guide.zonePlace', {zone: target, row: target.slice(1), col: column, delay, frames}),
+    'capture', t('guide.startZone', {zone: target}));
 }

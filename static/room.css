@@ -48,10 +48,10 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; 
 #steps li { flex: auto; color: #777; gap: 6px; align-items: center; white-space: nowrap; }
 #steps li:last-child { flex: none; }
 #steps li:not(:last-child)::after { content: ""; height: 1px; flex: auto; background: #ccc; margin: 0 7px 0 1px; }
-#steps span { display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid; font: 12px var(--mono); }
+#steps span:first-child { display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid; font: 12px var(--mono); }
 #steps [aria-current], #steps .done { color: var(--ink); }
 #steps [aria-current] { font-weight: 650; }
-#steps [aria-current] span { color: white; background: var(--ink); border-color: var(--ink); }
+#steps [aria-current] span:first-child { color: white; background: var(--ink); border-color: var(--ink); }
 #steps .done::after { background: var(--ink) !important; }
 .instruction { padding-top: 2px; }
 #hint, #detail { margin-top: 5px; line-height: 1.65; }
@@ -157,5 +157,5 @@ details[open] summary { margin-bottom: 6px; }
   .top, .top .tools { gap: 5px; }
   .top .tools > * { padding-inline: 5px; }
   #perspective svg { display: none; }
-  #steps span { width: 16px; height: 16px; }
+  #steps span:first-child { width: 16px; height: 16px; }
 }
