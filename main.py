@@ -8,9 +8,9 @@ from collections import deque
 from datetime import datetime
 
 from detector import CALIBRATION, INTERVAL, SENSITIVITIES, MotionDetector, Reading
-from room import RoomMonitor
-from room_demo import demo_room
 from scanning import scan
+from survey_demo import demo_survey
+from survey_monitor import SurveyMonitor
 from webserver import make_server
 from wifi import create_reader
 
@@ -111,16 +111,16 @@ def demo_reader(monitor):
     return read
 
 
-def sample_link(monitor, read, room=None):
+def sample_link(monitor, read, surveyor=None):
     """Poll the stationary receiver once and return the delay until its next poll."""
-    if room is None or not room.survey.active:
+    if surveyor is None or not surveyor.survey.active:
         try:
             rssi = read()
         except OSError as exc:
             log(f"Wi-Fi read error: {exc}")
             rssi = None
         # A survey can start during a blocking radio read. Drop that sample too.
-        if room is None or not room.survey.active:
+        if surveyor is None or not surveyor.survey.active:
             reading = monitor.record(rssi, time.monotonic(), time.time())
             log(("DEMO | " if monitor.demo else "") + format_reading(reading))
             return INTERVAL if rssi is not None else 1
@@ -131,13 +131,11 @@ def sample_link(monitor, read, room=None):
 def run(args):
     monitor = Monitor(args.sensitivity, args.demo)
     read = demo_reader(monitor) if args.demo else create_reader(args.interface)
-    server = room = None
+    server = surveyor = None
     if not args.no_web:
-        preview = demo_room()
-        room = preview if args.demo else RoomMonitor(lambda: scan(args.interface))
-        server = make_server(args.port, monitor.snapshot, monitor.configure, room, preview)
-        for source in {room, preview}:
-            threading.Thread(target=source.run, daemon=True).start()
+        surveyor = demo_survey() if args.demo else SurveyMonitor(lambda: scan(args.interface))
+        server = make_server(args.port, monitor.snapshot, monitor.configure, surveyor)
+        threading.Thread(target=surveyor.run, daemon=True).start()
         threading.Thread(target=server.serve_forever, daemon=True).start()
         log(f"Dashboard at http://127.0.0.1:{server.server_port}/")
 
@@ -148,7 +146,7 @@ def run(args):
     try:
         while True:
             start = time.monotonic()
-            period = sample_link(monitor, read, room)
+            period = sample_link(monitor, read, surveyor)
             time.sleep(max(0, start + period - time.monotonic()))
     finally:
         if server:

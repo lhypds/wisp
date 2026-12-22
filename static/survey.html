@@ -14,7 +14,7 @@
 <body>
   <header class="top">
     <a class="wordmark" href="/">Wisp</a>
-    <nav data-i18n-attr="aria-label:nav.label"><a href="/signal" data-i18n="nav.signal">Signal monitor</a><a href="/" data-i18n="nav.room">Room map</a><a href="/survey" aria-current="page" data-i18n="nav.survey">Router survey</a></nav>
+    <nav data-i18n-attr="aria-label:nav.label"><a href="/" data-i18n="nav.signal">Signal monitor</a><a href="/survey" aria-current="page" data-i18n="nav.survey">Router survey</a></nav>
     <div class="tools">
       <button id="help" data-i18n="survey.help">How to walk</button>
       <a class="btn" id="example" href="/survey?preview" data-i18n="common.preview">View example</a>
@@ -33,6 +33,7 @@
       <div id="coords" hidden>
         <label><span data-i18n="survey.macX">Mac X (m)</span><input id="x" type="number" step="0.1" min="-500" max="500" placeholder="Right is positive" data-i18n-attr="placeholder:survey.xPlaceholder"></label>
         <label><span data-i18n="survey.macY">Mac Y (m)</span><input id="y" type="number" step="0.1" min="-500" max="500" placeholder="Down is positive" data-i18n-attr="placeholder:survey.yPlaceholder"></label>
+        <label><span data-i18n="survey.macZ">Mac Z (m)</span><input id="z" type="number" step="0.1" min="-500" max="500" placeholder="Up is positive" data-i18n-attr="placeholder:survey.zPlaceholder"></label>
       </div>
       <div id="bar" hidden><progress id="progress" max="4" value="0" aria-label="Scan progress" data-i18n-attr="aria-label:survey.scanProgress"></progress><output id="amount"></output></div>
       <p id="notice" role="status" hidden></p>
@@ -41,7 +42,11 @@
     </section>
     <section class="map">
       <div class="heading">
-        <h2><span data-i18n="survey.mapHeading">Station map</span> <small data-i18n="survey.mapUnits">Top view · metres</small></h2>
+        <h2><span data-i18n="survey.mapHeading">Station map</span> <small id="units" data-i18n="survey.mapUnits">Top view · metres</small></h2>
+        <div class="switch" role="group" aria-label="View" data-i18n-attr="aria-label:survey.view">
+          <button id="flat" aria-pressed="true" data-i18n="survey.viewTop">Top view</button>
+          <button id="solid" aria-pressed="false">3D</button>
+        </div>
         <div class="switch">
           <button id="out" aria-label="Zoom out" data-i18n-attr="aria-label:survey.zoomOut">−</button>
           <button id="fit" data-i18n="survey.showAll">Show all</button>
@@ -49,14 +54,14 @@
         </div>
       </div>
       <div class="stage"><canvas id="floor" aria-label="Click the map to mark the Mac's actual position, or enter it by hand. Drag to pan, scroll to zoom." data-i18n-attr="aria-label:survey.mapLabel"></canvas></div>
-      <div class="legend"><span data-i18n="survey.legendMeasured">Measured position</span><span data-i18n="survey.legendRouter">Router estimate</span><span data-i18n="survey.legendRange">Reference range</span><small data-i18n="survey.legendGesture">Drag to pan · Scroll to zoom</small></div>
+      <div class="legend"><span data-i18n="survey.legendMeasured">Measured position</span><span data-i18n="survey.legendRouter">Router estimate</span><span data-i18n="survey.legendRange">Reference range</span><small id="gesture" data-i18n="survey.legendGesture">Drag to pan · Scroll to zoom</small></div>
     </section>
     <section class="stations">
       <div class="heading"><h2><span data-i18n="survey.stationsHeading">Saved stations</span> <small id="total"></small></h2><button id="clear" hidden data-i18n="survey.clear">Clear stations</button></div>
       <p id="empty" data-i18n="survey.emptyStations">Start with the four corners, then the middle. Set the Mac down steadily at each station and wait for the scan to finish before moving.</p>
       <div class="scroll" id="records" hidden>
         <table>
-          <thead><tr><th data-i18n="survey.colStation">Station</th><th data-i18n="survey.colXY">X / Y (m)</th><th id="column">Signal</th><th></th></tr></thead>
+          <thead><tr><th data-i18n="survey.colStation">Station</th><th data-i18n="survey.colXY">X / Y / Z (m)</th><th id="column">Signal</th><th></th></tr></thead>
           <tbody id="points"></tbody>
         </table>
       </div>
@@ -70,10 +75,10 @@
           <tbody id="routers"></tbody>
         </table>
       </div>
-      <p id="uncertainty" hidden data-i18n="survey.uncertainty">Click a number to see that router's readings at each station. The dashed circle shows how far comparable fits spread. Walls and reflections can put the real position outside it.</p>
+      <p id="uncertainty" hidden data-i18n="survey.uncertainty">Click a number to see that router's readings at each station. The dashed circle shows how far comparable fits spread. Walls and reflections can put the real position outside it. Z is the estimated height; it stays blank until stations cover several heights.</p>
     </section>
   </main>
-  <footer><span data-i18n="survey.footerScope">Estimates only the 2D position of fixed routers</span><span id="storage">Stations and readings are stored on this computer</span></footer>
+  <footer><span data-i18n="survey.footerScope">Estimates the 3D position of fixed routers</span><span id="storage">Stations and readings are stored on this computer</span></footer>
   <dialog id="selection" aria-labelledby="pick-title">
     <form id="selection-form">
       <div class="heading"><h2 id="pick-title" data-i18n="survey.pickTitle">Choose Wi-Fi to survey</h2><button type="button" class="close" aria-label="Close" data-i18n-attr="aria-label:common.close">×</button></div>
@@ -95,10 +100,10 @@
       </svg>
       <p data-i18n="survey.walkExample">The figure assumes a 6 × 4 metre span. Enter the positions you actually measure; no room boundary is needed.</p>
       <ol>
-        <li data-i18n="survey.walkStep1">Pick a spot as the origin (0, 0) and fix the orientation. In top view, X increases to the right and Y increases downward. Always measure from the same origin.</li>
-        <li data-i18n="survey.walkStep2">Set the Mac down steadily at each station, keeping its height, orientation and lid angle the same. Click the map or enter coordinates, and move only after the scan finishes.</li>
-        <li data-i18n="survey.walkStep3">Measure the four corners and the centre first, at least 2 metres apart if possible. If the signal barely changes or the result is uncertain, add a few points in different directions.</li>
-        <li data-i18n="survey.walkStep4">Put the Mac back in its original position and click "End survey" to resume fixed monitoring. Do not use movements made during the survey as person-location samples.</li>
+        <li data-i18n="survey.walkStep1">Pick a spot as the origin (0, 0) and fix the orientation. In top view, X increases to the right and Y increases downward. Z is the Mac's height, up is positive; use the floor as 0. Always measure from the same origin.</li>
+        <li data-i18n="survey.walkStep2">Set the Mac down steadily at each station, keeping its orientation and lid angle the same. Click the map or enter coordinates, including the height Z, and move only after the scan finishes.</li>
+        <li data-i18n="survey.walkStep3">Measure the four corners and the centre first, at least 2 metres apart if possible. If the signal barely changes or the result is uncertain, add a few points in different directions. To estimate router height, repeat the walk at clearly different heights, for example floor, table and shelf, spanning at least 1.5 metres, for 8 or more stations in total.</li>
+        <li data-i18n="survey.walkStep4">Put the Mac back in its original position and click "End survey" to resume signal monitoring.</li>
       </ol>
       <div class="actions"><button class="primary close" data-i18n="common.gotIt">Got it</button></div>
     </div>

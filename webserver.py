@@ -6,23 +6,18 @@ from pathlib import Path
 
 STATIC = Path(__file__).resolve().parent / "static"
 ASSETS = {
-    "/": ("index.html", "text/html"),
+    "/": ("signal.html", "text/html"),
     "/signal": ("signal.html", "text/html"),
     "/survey": ("survey.html", "text/html"),
     "/survey.css": ("survey.css", "text/css"),
     "/survey.js": ("survey.js", "text/javascript"),
     "/survey-map.js": ("survey-map.js", "text/javascript"),
     "/base.css": ("base.css", "text/css"),
-    "/guide.mjs": ("guide.mjs", "text/javascript"),
-    "/room.css": ("room.css", "text/css"),
-    "/room.js": ("room.js", "text/javascript"),
-    "/room-map.js": ("room-map.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
     "/app.js": ("app.js", "text/javascript"),
     "/charts.js": ("charts.js", "text/javascript"),
     "/i18n.js": ("i18n.js", "text/javascript"),
     "/i18n/common.js": ("i18n/common.js", "text/javascript"),
-    "/i18n/room.js": ("i18n/room.js", "text/javascript"),
     "/i18n/survey.js": ("i18n/survey.js", "text/javascript"),
     "/i18n/signal.js": ("i18n/signal.js", "text/javascript"),
     "/i18n/server.js": ("i18n/server.js", "text/javascript"),
@@ -36,7 +31,7 @@ def _valid_control(data):
     return data.get("calibrate") is True or data.get("sensitivity") in ("low", "normal", "high")
 
 
-def make_server(port, snapshot, configure, room=None, preview=None):
+def make_server(port, snapshot, configure, survey=None):
     """Return an unstarted HTTP server. Callbacks may run on different threads."""
     class Handler(BaseHTTPRequestHandler):
         timeout = 5
@@ -55,19 +50,13 @@ def make_server(port, snapshot, configure, room=None, preview=None):
             if not self.local_host():
                 return self.send_error(403)
             path = self.path.partition("?")[0]
-            if path == "/api/survey-example" and preview is not None:
-                from room_demo import survey_example
+            if path == "/api/survey-example" and survey is not None:
+                from survey_demo import survey_example
                 content_type = "application/json"
                 body = json.dumps(survey_example(), separators=(",", ":"), allow_nan=False).encode()
-            elif path == "/api/survey" and room is not None:
+            elif path == "/api/survey" and survey is not None:
                 content_type = "application/json"
-                body = json.dumps(room.survey_snapshot(), separators=(",", ":"), allow_nan=False).encode()
-            elif path in ("/api/room", "/api/preview"):
-                source = preview if path == "/api/preview" else room
-                if source is None:
-                    return self.send_error(404)
-                content_type = "application/json"
-                body = json.dumps(source.snapshot(), separators=(",", ":")).encode()
+                body = json.dumps(survey.snapshot(), separators=(",", ":"), allow_nan=False).encode()
             elif path == "/api/state":
                 content_type = "application/json"
                 body = json.dumps(snapshot(), separators=(",", ":")).encode()
@@ -96,8 +85,8 @@ def make_server(port, snapshot, configure, room=None, preview=None):
         def do_POST(self):
             if not self.local_host() or self.headers.get("Origin") != f"http://{self.headers['Host']}":
                 return self.send_error(403)
-            is_room = self.path in ("/api/room", "/api/survey") and room is not None
-            if self.path != "/api/control" and not is_room:
+            is_survey = self.path == "/api/survey" and survey is not None
+            if self.path != "/api/control" and not is_survey:
                 return self.send_error(404)
             if self.headers.get("X-Wisp") != "1":
                 return self.send_error(403)
@@ -106,19 +95,16 @@ def make_server(port, snapshot, configure, room=None, preview=None):
             if "Transfer-Encoding" in self.headers or len(self.headers.get_all("Content-Length", [])) != 1:
                 return self.send_error(400)
             length = self.headers["Content-Length"]
-            limit = 8192 if is_room else 512
+            limit = 8192 if is_survey else 512
             if not length.isdecimal() or len(length) > 4 or int(length) > limit:
                 return self.send_error(413)
             try:
                 data = json.loads(self.rfile.read(int(length)).decode())
             except (ValueError, RecursionError):
                 return self.send_error(400)
-            if is_room:
+            if is_survey:
                 try:
-                    if self.path == "/api/survey":
-                        room.survey_control(data)
-                    else:
-                        room.control(data)
+                    survey.control(data)
                 except (ValueError, OSError) as exc:
                     message = str(exc) if isinstance(exc, ValueError) else "Cannot save. Check file permissions."
                     body = json.dumps({"error": message}).encode()

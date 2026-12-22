@@ -5,10 +5,24 @@ const $ = id => document.getElementById(id);
 const preview = new URLSearchParams(location.search).has('preview');
 const endpoint = preview ? '/api/survey-example' : '/api/survey';
 const map = new SurveyMap($('floor'), setPoint);
-const axes = [$('x'), $('y')];
+const axes = [$('x'), $('y'), $('z')];
 const number = i => String(i + 1).padStart(2, '0');
 let state, selected = 0, action, tableKey, requestError;
 let busy = false, online = false, revision = 0;
+
+// Remember the chosen view. Positions can only be clicked in the top view.
+function setView(solid, remember) {
+  $('solid').setAttribute('aria-pressed', String(solid));
+  $('flat').setAttribute('aria-pressed', String(!solid));
+  for (const [id, key] of [['units', 'survey.mapUnits'], ['gesture', 'survey.legendGesture']]) {
+    $(id).dataset.i18n = key + (solid ? '3d' : '');
+    $(id).textContent = t($(id).dataset.i18n);
+  }
+  $('floor').setAttribute('aria-label', t(solid ? 'survey.mapLabel3d' : 'survey.mapLabel'));
+  $('floor').dataset.i18nAttr = 'aria-label:survey.mapLabel' + (solid ? '3d' : '');
+  map.setView(solid);
+  if (remember) try { localStorage.setItem('wisp-survey-view', solid ? '3d' : 'top'); } catch {}
+}
 
 function node(tag, text) {
   const el = document.createElement(tag);
@@ -25,30 +39,36 @@ function message(id, text) {
 function setPoint(position) {
   $('x').value = position?.x ?? '';
   $('y').value = position?.y ?? '';
+  // A map click sets only the top-view position. Keep the entered height.
+  if (position?.z != null) $('z').value = position.z;
   if (state) renderMap();
 }
 
 function candidate() {
   if (state.recording) return state.recording;
   if (preview || !state.active || !state.targets.length || !axes.every(el => el.value && el.validity.valid)) return null;
-  return {x: $('x').valueAsNumber, y: $('y').valueAsNumber};
+  return {x: $('x').valueAsNumber, y: $('y').valueAsNumber, z: $('z').valueAsNumber};
 }
 
 function locked() {
   return !online || preview || busy || !state.active || !state.running || !!state.recording || !state.targets.length;
 }
 
+// Prefer the name from the current scan, then the one saved with the survey.
+function routerNames() {
+  return state.targets.map((key, i) => state.networks.find(n => n.id === key)?.name || state.names?.[i] || '');
+}
+
 function renderMap() {
   const {points, estimates} = state;
-  map.update({points, estimates, candidate: candidate(), selected, locked: locked()});
+  map.update({points, estimates, names: routerNames(), candidate: candidate(), selected, locked: locked()});
 }
 
 function instructions() {
-  const {active, running, error, targets, points, networks, recording, blocked} = state;
+  const {active, running, error, targets, points, networks, recording} = state;
   const n = points.length + 1;
   if (preview) return [t('survey.previewTitle'), t('survey.previewHint')];
   if (!online) return [t('survey.offlineTitle'), t('survey.offlineHint')];
-  if (blocked) return [t('survey.blockedTitle'), t('survey.blockedHint')];
   if (error && !active) return [t('survey.errorTitle'), t('survey.errorHint')];
   if (!active) return [t(points.length ? 'survey.resumeTitle' : 'survey.startTitle'),
     t(points.length ? 'survey.resumeHint' : 'survey.startHint'),
@@ -113,7 +133,7 @@ function render() {
 
 function renderTables() {
   const {targets, points, estimates, networks, active} = state;
-  const names = targets.map(key => networks.find(n => n.id === key)?.name || '');
+  const names = routerNames();
   const key = JSON.stringify([names, targets, points, estimates, selected, active, locked()]);
   if (key === tableKey) return;
   tableKey = key;
@@ -142,12 +162,16 @@ function renderTables() {
     const title = node('td', names[i] || targets[i]);
     if (names[i]) title.append(node('small', targets[i]));
     const found = fit.state === 'located';
+    // Height is reported only when stations at several levels resolve it.
+    const solid = found && fit.z != null;
     row.append(button, title, node('td', `${fit.count} / ${points.length}`),
-      node('td', found ? `(${fit.x.toFixed(1)}, ${fit.y.toFixed(1)})` : t('survey.unresolved')),
-      node('td', found ? t('survey.radius', {r: fit.radius.toFixed(1)}) : '—'), node('td', advice[fit.state]));
+      node('td', found ? `(${fit.x.toFixed(1)}, ${fit.y.toFixed(1)}, ${solid ? fit.z.toFixed(1) : '—'})` : t('survey.unresolved')),
+      node('td', !found ? '—' : solid ? t('survey.radius3d', {r: fit.radius.toFixed(1), v: fit.vertical.toFixed(1)}) :
+        t('survey.radius', {r: fit.radius.toFixed(1)})),
+      node('td', found && !solid ? t('survey.adviceFlat') : advice[fit.state]));
     return row;
   }));
-  $('points').replaceChildren(...points.map(({x,y,levels}, i) => {
+  $('points').replaceChildren(...points.map(({x,y,z,levels}, i) => {
     const row = node('tr');
     const cell = node('td');
     if (active) {
@@ -155,11 +179,11 @@ function renderTables() {
       remove.disabled = locked();
       remove.setAttribute('aria-label', t('survey.removeLabel', {n: i + 1}));
       remove.onclick = () => {
-        if (confirm(t('survey.removeConfirm', {n: i + 1}))) send({action:'remove', x, y});
+        if (confirm(t('survey.removeConfirm', {n: i + 1}))) send({action:'remove', x, y, z});
       };
       cell.append(remove);
     }
-    row.append(node('td', 'P' + (i+1)), node('td', `${x} / ${y}`), node('td', levels[selected] ?? '—'), cell);
+    row.append(node('td', 'P' + (i+1)), node('td', `${x} / ${y} / ${z}`), node('td', levels[selected] ?? '—'), cell);
     return row;
   }));
 }
@@ -218,7 +242,7 @@ async function refresh() {
     state = next;
     online = true;
     if (state.recording) setPoint(state.recording);
-    else if (changed || entering) setPoint(state.points.length ? null : {x:0,y:0});
+    else if (changed || entering) setPoint(state.points.length ? {z: state.points.at(-1).z} : {x:0,y:0,z:0});
     render();
     if (changed) map.fit();
   } catch {
@@ -289,6 +313,9 @@ for (const button of document.querySelectorAll('.close')) button.onclick = () =>
 $('in').onclick = () => map.zoom(1.4);
 $('out').onclick = () => map.zoom(1/1.4);
 $('fit').onclick = () => map.fit();
+$('flat').onclick = () => setView(false, true);
+$('solid').onclick = () => setView(true, true);
+try { if (localStorage.getItem('wisp-survey-view') === '3d') setView(true); } catch {}
 for (const input of axes) {
   input.oninput = renderMap;
   input.onchange = () => { if (candidate()) map.fit(); };

@@ -1,34 +1,10 @@
-// Messages that room.py, survey.py and webserver.py send in English.
+// Messages that survey_monitor.py, survey.py and webserver.py send in English.
 // Keys must match the server text exactly; {name} matches any value.
 export default {
-  // room.py
-  'Check the map size, zone count and number of routers.': {
-    zh: '检查地图尺寸、分区数和路由器数量。',
-    ja: 'マップのサイズ、エリア数、ルーター数を確認してください。',
-  },
-  'The receiver must be inside the room, 0 to 6 m above the floor.': {
-    zh: '接收端应在房间内，高度为 0 至 6 米。',
-    ja: '受信機は部屋の中、床から 0〜6 m の高さに置いてください。',
-  },
-  'Leave access point coordinates empty, or fill in all of x, y and z between -500 and 500 m.': {
-    zh: '接入点坐标可留空，或完整填写 x、y、z，范围为 -500 至 500 米。',
-    ja: 'アクセスポイントの座標は空欄にするか、x・y・z をすべて -500〜500 m の範囲で入力してください。',
-  },
-  'Invalid or duplicate access point ID.': {
-    zh: '接入点标识无效或重复。',
-    ja: 'アクセスポイントの識別子が無効か、重複しています。',
-  },
-  'Cannot read the local map file. Back up .wisp-room.json, then set up the room again.': {
-    zh: '无法读取本地地图文件。请先备份 .wisp-room.json，再重新设置。',
-    ja: 'ローカルのマップファイルを読み込めません。.wisp-room.json をバックアップしてから、部屋を設定し直してください。',
-  },
+  // survey_monitor.py
   'Invalid survey action.': {
     zh: '无效的测绘操作。',
     ja: '無効な測量操作です。',
-  },
-  'Finish or cancel the room map capture first.': {
-    zh: '请先完成或取消空间定位的采集。',
-    ja: '先に位置推定の収集を完了するか、キャンセルしてください。',
   },
   'Start the survey first.': {
     zh: '请先开始测绘。',
@@ -46,42 +22,6 @@ export default {
     zh: '暂未收到所选 Wi-Fi，请等待新一轮扫描。',
     ja: '選択した Wi-Fi をまだ受信していません。次のスキャンをお待ちください。',
   },
-  'A router survey is in progress. Put the Mac back in place and end the survey first.': {
-    zh: '正在测绘路由器，请先将 Mac 放回原位并结束测绘。',
-    ja: 'ルーター測量中です。Mac を元の位置に戻し、先に測量を終了してください。',
-  },
-  'Invalid command.': {
-    zh: '无效指令',
-    ja: '無効なコマンドです。',
-  },
-  'Finish or cancel the current capture first.': {
-    zh: '请先完成或取消当前采集。',
-    ja: '先に現在の収集を完了するか、キャンセルしてください。',
-  },
-  'Scan and select identifiable access points first.': {
-    zh: '请先扫描并选择可识别的接入点。',
-    ja: '先にスキャンして、識別できるアクセスポイントを選択してください。',
-  },
-  'Changing the layout requires new captures. Confirm to clear the existing fingerprints.': {
-    zh: '改变布局需要重新采集。请确认清除已有指纹。',
-    ja: 'レイアウトを変更すると再収集が必要です。既存のフィンガープリントの削除を確認してください。',
-  },
-  'That zone does not exist.': {
-    zh: '分区不存在。',
-    ja: 'そのエリアは存在しません。',
-  },
-  'At least 3 access points are needed, and at least two thirds of the selected signals must be usable.': {
-    zh: '至少需要 3 个接入点，且已选信号中至少有三分之二可用。',
-    ja: 'アクセスポイントが 3 台以上必要で、選択した信号の 3 分の 2 以上が使用可能である必要があります。',
-  },
-  'Capture the empty-room baseline first.': {
-    zh: '请先采集空房基线。',
-    ja: '先に無人の部屋のベースラインを収集してください。',
-  },
-  'No fingerprint for that zone.': {
-    zh: '没有该分区的指纹。',
-    ja: 'そのエリアのフィンガープリントはありません。',
-  },
   'Scan failed. Please retry.': {
     zh: '扫描失败，请重试。',
     ja: 'スキャンに失敗しました。再試行してください。',
@@ -92,17 +32,17 @@ export default {
     zh: '请选择 1 至 {max} 个不同的 Wi-Fi 标识。',
     ja: '異なる Wi-Fi 識別子を 1〜{max} 個選択してください。',
   },
-  'Enter X and Y in metres, between −500 and 500.': {
-    zh: '请按米填写 X 和 Y，范围为 −500 到 500。',
-    ja: 'X と Y を −500〜500 の範囲でメートル単位で入力してください。',
+  'Enter X, Y and Z in metres, between −500 and 500.': {
+    zh: '请按米填写 X、Y 和 Z，范围为 −500 到 500。',
+    ja: 'X・Y・Z を −500〜500 の範囲でメートル単位で入力してください。',
   },
   'Keep at most {max} stations. Remove stations you no longer need first.': {
     zh: '最多保留 {max} 个测点。请先移除不需要的点。',
     ja: '測定点は最大 {max} 個までです。先に不要な測定点を削除してください。',
   },
-  'Too close to an existing station. Choose another spot, ideally at least 2 m away.': {
-    zh: '离已有测点太近。请换个位置，建议相隔 2 米以上。',
-    ja: '既存の測定点に近すぎます。2 m 以上離れた別の場所を選んでください。',
+  'Too close to an existing station. Choose another spot or height, ideally at least 2 m away.': {
+    zh: '离已有测点太近。请换个位置或高度，建议相隔 2 米以上。',
+    ja: '既存の測定点に近すぎます。2 m 以上離れた別の場所または高さを選んでください。',
   },
   'Cannot read .wisp-survey.json. The original file was left untouched. Back it up, check it, then restart.': {
     zh: '无法读取 .wisp-survey.json，已保护原文件。请备份并检查文件后重启。',

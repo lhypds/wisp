@@ -8,7 +8,6 @@
 // A language switch re-translates the page and notifies onLangChange listeners,
 // so pages can redraw text they built themselves.
 import common from './i18n/common.js';
-import room from './i18n/room.js';
 import survey from './i18n/survey.js';
 import signal from './i18n/signal.js';
 import server from './i18n/server.js';
@@ -21,7 +20,7 @@ export const LANGS = [
 const STORAGE_KEY = 'lang';
 const codes = LANGS.map(l => l.code);
 const dictionaries = Object.fromEntries(codes.map(code =>
-  [code, Object.assign({}, ...[common, room, survey, signal].map(d => d[code] ?? {}))]));
+  [code, Object.assign({}, ...[common, survey, signal].map(d => d[code] ?? {}))]));
 
 function initialLang() {
   let saved = null;

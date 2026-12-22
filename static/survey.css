@@ -17,6 +17,8 @@ h2 small { margin-left: 6px; }
 #notice, #pick-error { margin-bottom: 0; }
 #notice { background: var(--soft); border-width: 0 0 0 2px; }
 .map, .guide, .results, .stations, form, .sheet { display: flex; flex-direction: column; gap: 8px; }
+.map .heading { flex-wrap: wrap; }
+.map .heading h2 { margin-right: auto; }
 .map { grid-area: map; min-height: clamp(480px, 63vh, 720px); }
 .stage { flex: 1; min-height: 310px; position: relative; border: 1px solid var(--line); }
 canvas { width: 100%; height: 100%; position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
@@ -26,11 +28,15 @@ canvas { width: 100%; height: 100%; position: absolute; inset: 0; touch-action: 
 .legend span:nth-child(2)::before, .legend span:nth-child(3)::before {
   background: white; border: 1px solid; border-radius: 50%;
 }
+.legend span:nth-child(2)::before {
+  width: 17px; height: 12px; border: 0; border-radius: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 14'%3E%3Cpath d='M4 8 2 1M16 8l2-7M6.5 4.5a5 5 0 0 1 7 0' fill='none' stroke='%23111' stroke-width='1.6' stroke-linecap='round'/%3E%3Crect x='1' y='7' width='18' height='7' rx='2' fill='%23111'/%3E%3Cpath d='M4 10h2v2H4zM8 10h2v2H8z' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 .legend span:nth-child(3)::before { border-style: dashed; width: 14px; height: 14px; }
 .legend small { margin-left: auto; }
 .guide { grid-area: guide; }
 #phase { font: 11px var(--mono); color: var(--muted); }
-#coords { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px; }
+#coords { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-size: 12px; }
 input { border: 1px solid #aaa; background: white; padding: 3px 6px; width: 100%; accent-color: var(--ink); }
 #coords input { display: block; font: 13px var(--mono); margin-top: 2px; }
 #next { width: 100%; min-height: 26px; font-size: 12px; font-weight: 550; margin-top: auto; }

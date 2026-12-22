@@ -3,7 +3,6 @@ export default {
   en: {
     'nav.label': 'Pages',
     'nav.signal': 'Signal monitor',
-    'nav.room': 'Room map',
     'nav.survey': 'Router survey',
     'lang.label': 'Language',
     'common.close': 'Close',
@@ -15,7 +14,6 @@ export default {
   zh: {
     'nav.label': '页面',
     'nav.signal': '信号监测',
-    'nav.room': '空间定位',
     'nav.survey': '路由器测绘',
     'lang.label': '语言',
     'common.close': '关闭',
@@ -27,7 +25,6 @@ export default {
   ja: {
     'nav.label': 'ページ',
     'nav.signal': '信号モニター',
-    'nav.room': '位置推定',
     'nav.survey': 'ルーター測量',
     'lang.label': '言語',
     'common.close': '閉じる',
