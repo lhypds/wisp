@@ -323,7 +323,7 @@ function ask(text, label, action, anchor) {
   anchor ? dialog.show() : dialog.showModal();
 }
 const stations = document.querySelector('.stations');
-$('end').onclick = () => ask(t('survey.endConfirm'), t('survey.end'), () => send({action:'end'}));
+$('end').onclick = () => ask(t('survey.endConfirm'), t('survey.end'), () => send({action:'end'}), document.querySelector('.guide'));
 $('clear').onclick = () => ask(t('survey.clearConfirm'), t('survey.clear'), () => send({action:'clear',confirm:true}), stations);
 $('help').onclick = () => $('instructions').showModal();
 for (const button of document.querySelectorAll('.close')) button.onclick = () => button.closest('dialog').close();

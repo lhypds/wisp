@@ -20,7 +20,7 @@ export default {
     'survey.mapUnits': 'Top view · metres',
     'survey.mapUnits3d': '3D view · metres',
     'survey.view': 'View',
-    'survey.viewTop': 'Top view',
+    'survey.viewTop': 'Top',
     'survey.zoomOut': 'Zoom out',
     'survey.showAll': 'Show all',
     'survey.zoomIn': 'Zoom in',
