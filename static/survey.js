@@ -179,7 +179,7 @@ function renderTables() {
       remove.disabled = locked();
       remove.setAttribute('aria-label', t('survey.removeLabel', {n: i + 1}));
       remove.onclick = () => {
-        if (confirm(t('survey.removeConfirm', {n: i + 1}))) send({action:'remove', x, y, z});
+        ask(t('survey.removeConfirm', {n: i + 1}), t('survey.remove'), () => send({action:'remove', x, y, z}), document.querySelector('.stations'));
       };
       cell.append(remove);
     }
@@ -302,12 +302,29 @@ $('next').onclick = () => {
   }
   if (action) send({action});
 };
-$('end').onclick = () => {
-  if (confirm(t('survey.endConfirm'))) send({action:'end'});
-};
-$('clear').onclick = () => {
-  if (confirm(t('survey.clearConfirm'))) send({action:'clear',confirm:true});
-};
+// In-app replacement for window.confirm; `action` runs only if the user accepts.
+// With `anchor`, the dialog opens inside that element and only it is dimmed and
+// blocked; the rest of the page stays usable.
+function ask(text, label, action, anchor) {
+  const dialog = $('confirm');
+  if (dialog.open) dialog.close();
+  dialog.parentElement.classList.remove('asking');
+  (anchor || document.body).append(dialog);
+  anchor?.classList.add('asking');
+  $('confirm-text').textContent = text;
+  $('confirm-ok').textContent = label;
+  dialog.returnValue = '';
+  dialog.onclose = () => {
+    if (dialog.open) return; // Stale event from a dialog that was replaced.
+    dialog.parentElement.classList.remove('asking');
+    if (dialog.returnValue === 'ok') action();
+  };
+  dialog.onkeydown = event => { if (event.key === 'Escape') dialog.close(); };
+  anchor ? dialog.show() : dialog.showModal();
+}
+const stations = document.querySelector('.stations');
+$('end').onclick = () => ask(t('survey.endConfirm'), t('survey.end'), () => send({action:'end'}));
+$('clear').onclick = () => ask(t('survey.clearConfirm'), t('survey.clear'), () => send({action:'clear',confirm:true}), stations);
 $('help').onclick = () => $('instructions').showModal();
 for (const button of document.querySelectorAll('.close')) button.onclick = () => button.closest('dialog').close();
 $('in').onclick = () => map.zoom(1.4);

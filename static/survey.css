@@ -61,6 +61,10 @@ td button { min-height: 18px; font-size: 11px; padding: 0 4px; }
 td small { display: block; font: 10px/1.4 var(--mono); }
 footer { margin-top: 10px; }
 dialog { padding: 0; width: min(490px,95%); margin: auto; border: 1px solid; }
+#confirm { width: min(340px,95%); }
+.asking { position: relative; }
+.asking::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.1); }
+.asking > dialog { z-index: 1; top: 50%; transform: translateY(-50%); }
 form, .sheet { padding: 12px; max-height: 90dvh; overflow-y: auto; }
 .actions { justify-content: flex-end; }
 .actions span { margin-right: auto; }
