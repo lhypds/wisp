@@ -1,6 +1,7 @@
 """Loopback-only dashboard and controls for the Wi-Fi monitor."""
 
 import json
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -31,7 +32,7 @@ def _valid_control(data):
     return data.get("calibrate") is True or data.get("sensitivity") in ("low", "normal", "high")
 
 
-def make_server(port, snapshot, configure, survey=None):
+def make_server(port, snapshot, configure, survey=None, phone=None):
     """Return an unstarted HTTP server. Callbacks may run on different threads."""
     class Handler(BaseHTTPRequestHandler):
         timeout = 5
@@ -57,6 +58,9 @@ def make_server(port, snapshot, configure, survey=None):
             elif path == "/api/survey" and survey is not None:
                 content_type = "application/json"
                 body = json.dumps(survey.snapshot(), separators=(",", ":"), allow_nan=False).encode()
+            elif path == "/api/phone" and phone is not None:
+                content_type = "application/json"
+                body = json.dumps(phone.snapshot(time.monotonic()), separators=(",", ":")).encode()
             elif path == "/api/state":
                 content_type = "application/json"
                 body = json.dumps(snapshot(), separators=(",", ":")).encode()
@@ -86,7 +90,8 @@ def make_server(port, snapshot, configure, survey=None):
             if not self.local_host() or self.headers.get("Origin") != f"http://{self.headers['Host']}":
                 return self.send_error(403)
             is_survey = self.path == "/api/survey" and survey is not None
-            if self.path != "/api/control" and not is_survey:
+            is_phone = self.path == "/api/phone" and phone is not None
+            if self.path != "/api/control" and not is_survey and not is_phone:
                 return self.send_error(404)
             if self.headers.get("X-Wisp") != "1":
                 return self.send_error(403)
@@ -102,9 +107,12 @@ def make_server(port, snapshot, configure, survey=None):
                 data = json.loads(self.rfile.read(int(length)).decode())
             except (ValueError, RecursionError):
                 return self.send_error(400)
-            if is_survey:
+            if is_survey or is_phone:
                 try:
-                    survey.control(data)
+                    if is_phone:
+                        phone.control(data, time.monotonic())
+                    else:
+                        survey.control(data)
                 except (ValueError, OSError) as exc:
                     message = str(exc) if isinstance(exc, ValueError) else "Cannot save. Check file permissions."
                     body = json.dumps({"error": message}).encode()

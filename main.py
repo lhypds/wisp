@@ -8,6 +8,7 @@ from collections import deque
 from datetime import datetime
 
 from detector import CALIBRATION, INTERVAL, SENSITIVITIES, MotionDetector, Reading
+from phone import PhoneTracker, lan_address, make_phone_server, pairing_code
 from scanning import scan
 from survey_demo import demo_survey
 from survey_monitor import SurveyMonitor
@@ -134,10 +135,17 @@ def run(args):
     server = surveyor = None
     if not args.no_web:
         surveyor = demo_survey() if args.demo else SurveyMonitor(lambda: scan(args.interface))
-        server = make_server(args.port, monitor.snapshot, monitor.configure, surveyor)
+        tracker = None
+        if args.phone:
+            tracker = PhoneTracker(pairing_code(), f"{lan_address()}:{args.phone}")
+            phone_server = make_phone_server(args.phone, tracker)
+            threading.Thread(target=phone_server.serve_forever, daemon=True).start()
+        server = make_server(args.port, monitor.snapshot, monitor.configure, surveyor, tracker)
         threading.Thread(target=surveyor.run, daemon=True).start()
         threading.Thread(target=server.serve_forever, daemon=True).start()
         log(f"Dashboard at http://127.0.0.1:{server.server_port}/")
+        if tracker:
+            log(f"Phone server at http://{tracker.address} — pairing code {tracker.code}")
 
     if args.demo:
         log("DEMO mode — using simulated RSSI")
@@ -159,12 +167,16 @@ def main():
     parser.add_argument("--port", type=int, default=8765, help="local dashboard port (default 8765)")
     parser.add_argument("--no-web", action="store_true", help="only log to the terminal")
     parser.add_argument("--sensitivity", choices=SENSITIVITIES, default="normal")
+    parser.add_argument("--phone", type=int, nargs="?", const=8767, metavar="PORT",
+                        help="accept positions from the Wisp iPhone app on the local network (default port 8767)")
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--interface", help="Wi-Fi interface name (default: automatic)")
     source.add_argument("--demo", action="store_true", help="simulate signal changes without Wi-Fi")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("--port must be between 1 and 65535")
+    if args.phone is not None and (not 1 <= args.phone <= 65535 or args.phone == args.port or args.no_web):
+        parser.error("--phone needs the dashboard and a port of its own between 1 and 65535")
     try:
         run(args)
     except (OSError, RuntimeError) as exc:

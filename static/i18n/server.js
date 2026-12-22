@@ -1,6 +1,11 @@
 // Messages that survey_monitor.py, survey.py and webserver.py send in English.
 // Keys must match the server text exactly; {name} matches any value.
 export default {
+  // phone.py
+  'The phone is not tracking. Check the Wisp app, then align again.': {
+    zh: '手机没有在追踪。请检查 Wisp app，然后重新对齐。',
+    ja: 'iPhone がトラッキングしていません。Wisp アプリを確認してから、もう一度位置合わせしてください。',
+  },
   // survey_monitor.py
   'Invalid survey action.': {
     zh: '无效的测绘操作。',

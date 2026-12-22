@@ -35,6 +35,7 @@
         <label><span data-i18n="survey.macY">Mac Y (m)</span><input id="y" type="number" step="0.1" min="-500" max="500" placeholder="Down is positive" data-i18n-attr="placeholder:survey.yPlaceholder"></label>
         <label><span data-i18n="survey.macZ">Mac Z (m)</span><input id="z" type="number" step="0.1" min="-500" max="500" placeholder="Up is positive" data-i18n-attr="placeholder:survey.zPlaceholder"></label>
       </div>
+      <div id="phone" hidden><p id="phone-text" role="status"></p><button id="phone-action" hidden></button></div>
       <div id="bar" hidden><progress id="progress" max="4" value="0" aria-label="Scan progress" data-i18n-attr="aria-label:survey.scanProgress"></progress><output id="amount"></output></div>
       <p id="notice" role="status" hidden></p>
       <button class="primary" id="next" disabled data-i18n="survey.pleaseWait">Please wait</button>

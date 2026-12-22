@@ -9,6 +9,8 @@ const axes = [$('x'), $('y'), $('z')];
 const number = i => String(i + 1).padStart(2, '0');
 let state, selected = 0, action, tableKey, requestError;
 let busy = false, online = false, revision = 0;
+// What /api/phone last said, or null when Wisp runs without --phone.
+let phone = null, phoneAction;
 
 // Remember the chosen view. Positions can only be clicked in the top view.
 function setView(solid, remember) {
@@ -104,6 +106,7 @@ function render() {
   $('end').disabled = disabled || !!recording;
   $('coords').hidden = next !== 'measure' && !recording;
   axes.forEach(el => el.disabled = locked());
+  renderPhone();
   $('bar').hidden = !recording;
   if (recording) {
     $('progress').max = recording.target;
@@ -129,6 +132,58 @@ function render() {
   message('storage', demo ? '' : t('survey.footerStorage'));
   renderTables();
   renderMap();
+}
+
+// Positions come from the phone once it is aligned and tracking well.
+function following() {
+  return !!phone?.aligned && !!phone.position && action === 'measure' && !locked();
+}
+
+function renderPhone() {
+  const show = !!phone && !!state?.active && !preview && !$('coords').hidden;
+  $('phone').hidden = !show;
+  const follow = show && following();
+  axes.forEach(el => el.readOnly = follow);
+  if (!show) return;
+  let text;
+  phoneAction = null;
+  if (!phone.connected) text = t('survey.phoneWaiting', {address: phone.address, code: phone.code});
+  else if (phone.tracking !== 'normal') text = t('survey.phoneLimited');
+  else if (!phone.aligned) [text, phoneAction] = [t('survey.phoneAlignHint'), 'align'];
+  else [text, phoneAction] = [t(follow ? 'survey.phoneFollowing' : 'survey.phoneAligned'), 'release'];
+  message('phone-text', text);
+  $('phone-action').hidden = !phoneAction;
+  $('phone-action').disabled = locked();
+  if (phoneAction) $('phone-action').textContent = t(phoneAction === 'align' ? 'survey.phoneAlign' : 'survey.phoneRelease');
+  if (follow) {
+    const [x, y, z] = phone.position;
+    if (axes.some((el, i) => el.valueAsNumber !== phone.position[i])) setPoint({x, y, z});
+  }
+}
+
+async function pollPhone() {
+  let delay = 400;
+  if (!document.hidden) try {
+    const response = await fetch('/api/phone', {signal: AbortSignal.timeout(3000)});
+    if (response.status === 404) return; // Started without --phone.
+    if (response.ok) {
+      phone = await response.json();
+      if (state) renderPhone();
+    }
+  } catch { delay = 2000; }
+  setTimeout(pollPhone, delay);
+}
+
+async function sendPhone(command) {
+  requestError = '';
+  try {
+    const response = await fetch('/api/phone', {
+      method: 'POST', headers: {'Content-Type':'application/json','X-Wisp':'1'},
+      body: JSON.stringify(command), signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) requestError = (await response.json()).error || t('survey.failed');
+  } catch { requestError = t('survey.updateFailed'); }
+  render();
 }
 
 function renderTables() {
@@ -322,6 +377,14 @@ function ask(text, label, action, anchor) {
   dialog.onkeydown = event => { if (event.key === 'Escape') dialog.close(); };
   anchor ? dialog.show() : dialog.showModal();
 }
+$('phone-action').onclick = () => {
+  if (phoneAction === 'release') return sendPhone({action:'release'});
+  const point = candidate();
+  if (point) return sendPhone({action:'align', ...point});
+  axes.find(el => !el.value || !el.validity.valid)?.focus();
+  requestError = t('survey.coordsRequired');
+  render();
+};
 const stations = document.querySelector('.stations');
 $('end').onclick = () => ask(t('survey.endConfirm'), t('survey.end'), () => send({action:'end'}), document.querySelector('.guide'));
 $('clear').onclick = () => ask(t('survey.clearConfirm'), t('survey.clear'), () => send({action:'clear',confirm:true}), stations);
@@ -358,3 +421,4 @@ async function poll() {
   if (!preview || !online) setTimeout(poll, 1000);
 }
 poll();
+if (!preview) pollPhone();

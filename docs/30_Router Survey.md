@@ -9,6 +9,17 @@ Open [Router survey](http://127.0.0.1:8765/survey) or [the read-only example](ht
 5. After five usable stations per router, check **Router positions**. A router measured on one level shows X and Y with Z left as a dash until the stations cover several heights. Click a router number to inspect station medians. Weak variation, a narrow or circular path, or conflicting fits can leave the result unresolved. You can pan and zoom, add stations or remove a bad one. Switch the map to **3D** to see stations and router estimates at their heights. Drag to rotate. The grid is the zero-height level, with no room drawn, because routers can sit behind walls or on another storey. Each marker has a stem to that level, and the selected router shows its reference circle and height range. Positions are marked in **Top view**.
 6. Put the Mac back in its original position and click **End survey**. Scanning stops and the signal monitor recalibrates. Closing the tab alone leaves survey mode active, and scanning may affect Wi-Fi throughput while it runs.
 
+## Positions from an iPhone
+
+Typing each position can be replaced by an iPhone fixed to the Mac. The [Wisp app](../ios/README.md) follows its own movement with ARKit and posts its position to the Mac several times a second.
+
+1. Start Wisp with `--phone`, for example `./restart.sh --phone`. Both devices must be on the same network.
+2. Start the survey. Under the coordinates the page shows a server address and a pairing code. Enter both in the app and tap **Start**.
+3. Put the Mac at a spot whose coordinates you know, usually (0, 0) for the first station. Enter its X, Y and Z, hold the Mac so that you face the top of the map with X to your right, and click **Align phone**.
+4. Carry the Mac to each station. The coordinates follow the phone, to 0.1 metre. Set the Mac down and click **Measure**.
+
+Keep the app open and the camera uncovered. If the app reports limited tracking, or after it has been in the background, the page asks for a new alignment or for typed coordinates. **Realign** corrects drift at any known spot. The phone's position stands in for the Mac's, so mount it close to the Mac.
+
 The solver fits position, signal offset and attenuation using the median and spread at each stop. It measures neither arrival angles nor travel time. The dashed circle and the height range describe competing fits in the search, without a statistical coverage guarantee. Walls, reflections and different floors can move the real router outside this circle.
 
 Selected BSSIDs, measured coordinates and readings are stored locally in `.wisp-survey.json`, with owner-only permissions. It keeps the network name of each selected router so the results stay labelled, and no other network names. Stations saved before heights were recorded load with Z set to 0. Completed points survive restarts. Use **Clear stations** to keep the current target list but discard stations. Stop Wisp and remove that file to erase all survey data.

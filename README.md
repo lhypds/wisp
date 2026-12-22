@@ -18,7 +18,7 @@ Use Python 3.9 or newer and connect to Wi-Fi. On macOS, setup installs the CoreW
 
 Keep the area still for the first 8 seconds while the detector calibrates, then open <http://127.0.0.1:8765/>.
 
-The dashboard listens on IPv4 loopback only, and all data stays on this computer. `wisp.log` grows over time and may reveal activity patterns.
+The dashboard listens on IPv4 loopback only, and all data stays on this computer. The one exception is opt-in: `--phone` opens a second port on the local network that only accepts positions from the [iPhone app](ios/README.md). `wisp.log` grows over time and may reveal activity patterns.
 
 ## Docs
 

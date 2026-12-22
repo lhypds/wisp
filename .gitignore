@@ -10,3 +10,8 @@ __pycache__/
 .build/
 .wisp-room.json
 .wisp-survey.json
+.wisp-phone.json
+
+ios/build/
+xcuserdata/
+*.xcuserstate
