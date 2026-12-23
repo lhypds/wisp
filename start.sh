@@ -33,10 +33,23 @@ with open(sys.argv[1], "ab") as log:
 print(process.pid)
 PY
 
+new_log() {
+    tail -c "+$((log_offset + 1))" "$LOG_FILE"
+}
+
+# The dashboard address is logged once the servers are up, which can take
+# longer than a second; wait for it rather than reporting a start without it.
 sleep 1
+for _ in $(seq 1 20); do
+    kill -0 "$(cat "$PID_FILE")" 2>/dev/null || break
+    # No dashboard line is coming with --no-web; the first reading ends the wait.
+    new_log | grep -qE 'Dashboard at |RSSI: |Calibrating' && break
+    sleep 0.5
+done
+
 if kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
     echo "WISP started (PID $(cat "$PID_FILE")). Logs: $LOG_FILE"
-    tail -c "+$((log_offset + 1))" "$LOG_FILE" | grep -E 'Dashboard at |Phone server at ' || true
+    new_log | sed -nE 's/^\[[^]]*\] (Dashboard at |Phone server at )/\1/p'
 else
     echo "WISP failed to start. Last log lines:" >&2
     tail -n 20 "$LOG_FILE" >&2
